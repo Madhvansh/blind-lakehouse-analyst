@@ -25,11 +25,14 @@ PROVIDERS = {
         "url": "https://api.groq.com/openai/v1/chat/completions",
         "key_env": "GROQ_API_KEY",
         "model": "openai/gpt-oss-120b",
+        "tokens_per_minute": 6000,  # first guess for the free tier; replaced by the provider's own header
     },
     "openrouter": {
         "url": "https://openrouter.ai/api/v1/chat/completions",
         "key_env": "OPENROUTER_API_KEY",
         "model": "openai/gpt-oss-120b",
+        # Same model on the same host as the free default, paid, so batches are not rate limited.
+        "extra": {"provider": {"order": ["groq"], "allow_fallbacks": False}, "usage": {"include": True}},
     },
     "gemini": {
         "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",

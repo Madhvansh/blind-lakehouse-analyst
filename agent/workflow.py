@@ -22,10 +22,16 @@ WRITE_PROMPT = (config.PROMPTS / "write_sql.txt").read_text(encoding="utf-8")
 PROMPT_VERSION = hashlib.sha256((PLAN_PROMPT + WRITE_PROMPT).encode()).hexdigest()[:8]
 
 
-def code_version() -> str:
+def _code_version() -> str:
     def git(*args):
         return subprocess.run(["git", *args], cwd=config.ROOT, capture_output=True, text=True).stdout.strip()
-    return (git("rev-parse", "--short", "HEAD") or "no-git") + ("+dirty" if git("status", "--porcelain") else "")
+    # Tracked files only. Phase 1 counted untracked files too, so the new log file of the run itself made
+    # every run say "+dirty" (36 of 36) even on a clean checkout.
+    changed = git("status", "--porcelain", "--untracked-files=no")
+    return (git("rev-parse", "--short", "HEAD") or "no-git") + ("+dirty" if changed else "")
+
+
+CODE_VERSION = _code_version()  # read once, when the code is loaded: it names the code that is running
 
 
 def clean_error(error: str, sql: str, names: set) -> str:
@@ -132,16 +138,18 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog) -> dict:
                                            f"{1 + config.MAX_SQL_RETRIES} attempts."}
 
 
-def answer(question: str, llm: LLM, sandbox, catalog, runs_dir=config.RUNS, label: str = "") -> dict:
+def answer(question: str, llm: LLM, sandbox, catalog, runs_dir=config.RUNS, label: str = "",
+           steps=None, mode: str = "steps") -> dict:
     """Run one question end to end and write its log. Returns the final event plus the log path."""
+    steps = steps or _steps
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:-3]  # to the millisecond: ids never collide
     run_id = f"{stamp}-{label or hashlib.sha256(question.encode()).hexdigest()[:6]}"
     log = RunLog(run_id, runs_dir)
     log.event("run_start", question=question, outcome_sentence=config.OUTCOME, snapshot=catalog.snapshot,
-              provider=llm.provider, model=llm.model, mode="steps", prompts=PROMPT_VERSION, code=code_version(),
+              provider=llm.provider, model=llm.model, mode=mode, prompts=PROMPT_VERSION, code=CODE_VERSION,
               replay=llm.recording is not None)
     try:
-        final = _steps(question, llm, sandbox, catalog, log)
+        final = steps(question, llm, sandbox, catalog, log)
     except Exception as error:  # a run always ends with a final event, even when something breaks
         log.event("error", error=f"{type(error).__name__}: {error}")
         final = {"outcome": "failed", "answer": f"Failed: {type(error).__name__}: {error}"}

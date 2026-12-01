@@ -55,19 +55,90 @@ def _add_spend(usd: float) -> None:
         raise RuntimeError(f"paid model budget reached: {total:.2f} USD")
 
 
+class Budget:
+    """A local copy of one API key's tokens-per-minute allowance, shared by every thread that uses the key.
+
+    Why it exists: in Phase 1 each run retried on its own. After a refusal (HTTP 429) a run waited as long as
+    the provider asked, but in 94 of 135 such waits another run was let in meanwhile and spent the refilled
+    tokens, so the waiting run was refused again; after six tries it failed (14 of 36 runs).
+    Now a request must reserve its tokens here before it is sent, so two runs can never spend the same refill.
+    The provider's bucket refills continuously, so this one does too.
+    """
+
+    def __init__(self, per_minute: float):
+        self.capacity = self.level = float(per_minute)
+        self.stamp = time.monotonic()
+        self.blocked_until = 0.0
+        self.lock = threading.Lock()
+
+    def _refill(self) -> float:
+        now = time.monotonic()
+        self.level = min(self.capacity, self.level + (now - self.stamp) * self.capacity / 60.0)
+        self.stamp = now
+        return now
+
+    def reserve(self, need: float) -> float:
+        """Take `need` tokens and return 0, or take nothing and return the seconds to wait."""
+        with self.lock:
+            now = self._refill()
+            need = min(need, self.capacity)
+            if now < self.blocked_until:
+                return self.blocked_until - now
+            if self.level >= need:
+                self.level -= need
+                return 0.0
+            return (need - self.level) * 60.0 / self.capacity
+
+    def learn(self, headers) -> None:
+        """After a reply: take the real limit from the provider, and never believe we have more than it reports."""
+        with self.lock:
+            self._refill()
+            if headers.get("x-ratelimit-limit-tokens"):
+                self.capacity = float(headers["x-ratelimit-limit-tokens"])
+            if headers.get("x-ratelimit-remaining-tokens"):
+                self.level = min(self.level, float(headers["x-ratelimit-remaining-tokens"]))
+
+    def refused(self, retry_after: float) -> None:
+        """After a 429: the bucket is empty for every thread until the provider's own retry time."""
+        with self.lock:
+            self._refill()
+            self.level = 0.0
+            self.blocked_until = time.monotonic() + retry_after
+
+
 class LLM:
     def __init__(self, provider: str = "groq", model: str = None, recording: dict = None, extra: dict = None):
         settings = config.PROVIDERS[provider]
         self.provider, self.url, self.key_env = provider, settings["url"], settings["key_env"]
         self.model = model or settings["model"]
         self.recording = recording  # {request_hash: logged model_call} when replaying, else None
-        self.extra = extra or {}
+        self.extra = extra if extra is not None else settings.get("extra", {})
         keys = [v for k, v in sorted(os.environ.items()) if k.startswith(self.key_env) and v]
+        keys = keys[int(os.environ.get("SKIP_KEYS", 0)):]
         keys = keys[:int(os.environ.get("MAX_KEYS", len(keys) or 1))]  # MAX_KEYS=1: behave like one free account
-        self.n_keys = len(keys)
-        self._keys = itertools.cycle(keys) if keys else None
-        self._lock = threading.Lock()
+        self._keys = keys
+        # One budget per key, only for providers that limit tokens per minute. The starting value is a
+        # guess; the headers of the first reply correct it.
+        per_minute = settings.get("tokens_per_minute")
+        self._budgets = [Budget(per_minute) for _ in keys] if per_minute else None
+        self._turn = itertools.count()
         self._client = httpx.Client(timeout=120)
+
+    def _admit(self, log, step: str, need: float) -> int:
+        """Pick a key and, where the provider limits tokens per minute, wait for room in that key's budget."""
+        while True:
+            first = next(self._turn) % len(self._keys)
+            if self._budgets is None:
+                return first
+            wait = self._budgets[first].reserve(need)  # the next key in turn
+            if wait == 0.0:
+                return first
+            for other in range(len(self._keys)):  # else any other key that has room right now
+                if other != first and self._budgets[other].reserve(need) == 0.0:
+                    return other
+            wait += random.uniform(0.05, 0.25)  # jitter: sleeping threads do not all wake in the same instant
+            log.event("budget_wait", step=step, wait_ms=round(wait * 1000), need_tokens=round(need))
+            time.sleep(wait)
 
     def chat(self, log, step: str, parts: list) -> str:
         """Send one request, write it and the reply to the run log, return the reply text."""
@@ -82,20 +153,24 @@ class LLM:
                       output_tokens=old["output_tokens"], reasoning_tokens=old.get("reasoning_tokens", 0),
                       latency_ms=old["latency_ms"], attempts=old["attempts"], replayed=True)
             return old["response"]
-        if self._keys is None:
+        if not self._keys:
             raise RuntimeError(f"no API key found: put {self.key_env}=... in .env")
+        # What the provider will charge against the minute, measured in the Phase 1 logs: its "Requested N"
+        # figure was the input (2.8 characters per token) plus about 800 tokens kept back for the reply.
+        need = sum(len(p["text"]) for p in parts) / 2.8 + 800
         body = {"model": self.model, "temperature": 0, "response_format": {"type": "json_object"},
                 "messages": [{"role": p["role"], "content": p["text"]} for p in parts], **self.extra}
         for attempt in range(1, config.MODEL_ATTEMPTS + 1):
-            with self._lock:
-                key = next(self._keys)
+            slot = self._admit(log, step, need)
             started = time.perf_counter()
             try:
-                reply = self._client.post(self.url, headers={"Authorization": f"Bearer {key}"}, json=body)
+                reply = self._client.post(self.url, headers={"Authorization": f"Bearer {self._keys[slot]}"}, json=body)
                 status = reply.status_code
             except httpx.HTTPError as error:
                 reply, status = None, type(error).__name__
             latency = round((time.perf_counter() - started) * 1000)
+            if self._budgets is not None and reply is not None:
+                self._budgets[slot].learn(reply.headers)
             if status == 200:
                 data = reply.json()
                 usage = data.get("usage") or {}
@@ -105,19 +180,22 @@ class LLM:
                           request_hash=digest, response=text, input_tokens=usage.get("prompt_tokens", 0),
                           output_tokens=usage.get("completion_tokens", 0),
                           reasoning_tokens=details.get("reasoning_tokens", 0), latency_ms=latency,
-                          attempts=attempt, replayed=False, cost_usd=usage.get("cost"))
+                          attempts=attempt, replayed=False, cost_usd=usage.get("cost"),
+                          cached_tokens=(usage.get("prompt_tokens_details") or {}).get("cached_tokens", 0))
                 if usage.get("cost"):
                     _add_spend(float(usage["cost"]))
                 return text
             detail = reply.text[:300] if reply is not None else ""
             if attempt == config.MODEL_ATTEMPTS or status in (401, 403, 404, 413):
-                log.event("model_error", step=step, status=status, attempt=attempt, detail=detail)
+                log.event("model_error", step=step, status=status, attempt=attempt, detail=detail, request=parts)
                 raise RuntimeError(f"model call failed with status {status}: {detail[:120]}")
             retry_after = float(reply.headers.get("retry-after", 0) or 0) if reply is not None else 0.0
-            # Wait as long as the provider asks; otherwise back off with jitter so parallel runs do not retry together.
-            wait = retry_after + random.random() if retry_after else random.uniform(0.5, min(30.0, 2.0 ** attempt))
-            if status == 429 and attempt < self.n_keys:
-                wait = 0.5  # another key is available: switch to it instead of waiting
+            if status == 429 and self._budgets is not None:
+                # Tell every thread on this key, not only this one. The waiting itself happens in _admit.
+                self._budgets[slot].refused(retry_after or 5.0)
+                wait = 0.0
+            else:  # other errors: back off with jitter so parallel runs do not retry together
+                wait = retry_after + random.random() if retry_after else random.uniform(0.5, min(30.0, 2.0 ** attempt))
             log.event("model_retry", step=step, status=status, attempt=attempt, wait_ms=round(wait * 1000),
                       detail=detail[:160])
             time.sleep(wait)

@@ -16,7 +16,7 @@ class RunLog:
         folder.mkdir(parents=True, exist_ok=True)
         self.run_id = run_id
         self.path = folder / f"{run_id}.jsonl"
-        self._file = open(self.path, "a", encoding="utf-8")
+        self._file = open(self.path, "a", encoding="utf-8", newline="\n")
         self._lock = threading.Lock()
         self._t0 = time.perf_counter()
         self._seq = 0
