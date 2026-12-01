@@ -272,13 +272,13 @@ python -m analysis.egress values_shown_r1
 ## 15. Second question set, 40 questions written without sight of the agent: every version
 
 ```
--- analysis/20_set2_versions.sql over set2_phase1_r1, set2_phase1_r2, set2_phase1_r3, set2_final_r1, set2_final_r2, set2_final_r3, set2_errfix_r1, set2_guardfix_r1, set2_context_r1, set2_round2_r1, set2_round2_r2, set2_round2_r3, set2_ctxoff_r1, set2_ctxoff_r2, set2_ctxoff_r3
+-- analysis/20_set2_versions.sql over set2_phase1_r1, set2_phase1_r2, set2_phase1_r3, set2_final_r1, set2_final_r2, set2_final_r3, set2_errfix_r1, set2_errfix_r2, set2_errfix_r3, set2_guardfix_r1, set2_guardfix_r2, set2_guardfix_r3, set2_context_r1, set2_round2_r1, set2_round2_r2, set2_round2_r3, set2_ctxoff_r1, set2_ctxoff_r2, set2_ctxoff_r3
 version                                        batches  runs  reached  wrong  needless_refusal  failed  model_calls_per_question  input_tokens_per_question  output_tokens_per_question
 ---------------------------------------------  -------  ----  -------  -----  ----------------  ------  ------------------------  -------------------------  --------------------------
 1 phase 1                                      3        120   71       34     7                 8       2.04                      2748.0                     1255.0                    
 2 round 1 final                                3        120   80       28     2                 10      2.32                      3500.0                     1242.0                    
-3 + engine errors reach the model              1        40    25       12     1                 2       2.25                      3326.0                     1150.0                    
-4 + guard keeps a value no row has             1        40    28       11     0                 1       2.17                      3158.0                     1128.0                    
+3 + engine errors reach the model              3        120   78       35     1                 5       2.27                      3399.0                     1190.0                    
+4 + guard keeps a value no row has             3        120   81       36     0                 3       2.2                       3282.0                     1162.0                    
 5 + context layer, first version               1        40    31       7      2                 0       1.95                      3358.0                     1044.0                    
 6 round 2, tuned on this set (shipped)         3        120   101      17     2                 0       1.93                      3603.0                     1096.0                    
 7 the shipped code with the context layer off  3        120   84       32     1                 3       2.22                      3311.0                     1174.0                    
@@ -388,22 +388,27 @@ set2_round2_r1: 0 runs ended 'no query passed the checks':
 
 ```
 context layer: 24 row keys, 107 relationships, 3 tables that keep earlier records
-  graded against the kit's declared keys: row keys 22 of 24, relationships 102 of 102, 4 found that the kit does not declare
+  graded against the kit's declared keys: row keys 22 of 24, relationships 102 of 102, 5 found that the kit does not declare
   reviewed sentences kept: 24 tables, 89 columns, 5 notes (29 carry a check)
   row keys profiling got wrong (corrected by a reviewed entry): catalog_returns, inventory
-  relationships found that the kit does not declare: customer.c_last_review_date_sk -> date_dim.d_date_sk; web_page.wp_customer_sk -> customer.c_customer_sk; store_returns['sr_item_sk', 'sr_ticket_number'] -> store_sales['ss_item_sk', 'ss_ticket_number']; web_returns['wr_item_sk', 'wr_order_number'] -> web_sales['ws_item_sk', 'ws_order_number']
+  the 5 relationships found that the kit does not declare:
+    customer.c_last_review_date_sk -> date_dim.d_date_sk
+    web_page.wp_customer_sk -> customer.c_customer_sk
+    catalog_returns.cr_item_sk + cr_order_number -> catalog_sales.cs_item_sk + cs_order_number
+    store_returns.sr_item_sk + sr_ticket_number -> store_sales.ss_item_sk + ss_ticket_number
+    web_returns.wr_item_sk + wr_order_number -> web_sales.ws_item_sk + ws_order_number
   columns the local code book covers: 29
 ```
 
 ## 21. The notes to the user, tried on the answers of every version before the context layer
 
 ```
-257 answered runs in ['set2_phase1_r1', 'set2_phase1_r2', 'set2_phase1_r3', 'set2_final_r1', 'set2_final_r2', 'set2_final_r3', 'set2_errfix_r1', 'set2_guardfix_r1'], 85 of them wrong
-  rows_left_out      on 200 answers, 71 of them wrong
-  rows_multiplied    on   4 answers,  4 of them wrong
-  value_no_row_has   on   4 answers,  1 of them wrong
-  versions_counted   on  11 answers, 11 of them wrong
-  wrong answers that carried a 'check this' or 'no row has' note: 16 of 85
+397 answered runs in ['set2_phase1_r1', 'set2_phase1_r2', 'set2_phase1_r3', 'set2_final_r1', 'set2_final_r2', 'set2_final_r3', 'set2_errfix_r1', 'set2_errfix_r2', 'set2_errfix_r3', 'set2_guardfix_r1', 'set2_guardfix_r2', 'set2_guardfix_r3'], 133 of them wrong
+  rows_left_out      on 309 answers, 110 of them wrong
+  rows_multiplied    on   6 answers,  6 of them wrong
+  value_no_row_has   on  11 answers,  4 of them wrong
+  versions_counted   on  16 answers, 16 of them wrong
+  wrong answers that carried a 'check this' or 'no row has' note: 26 of 133
 ```
 
 ## 21b. The same notes on the shipped agent's answers
@@ -465,10 +470,76 @@ version                                        batches  runs  reached  wrong  ne
 4 round 2 (shipped)                            3        90    72       15     3                 0                      0       1.98                      3474.0                   
 ```
 
-## 27. A fault in my own tooling: two batches in one folder broke the spend ledger
+## 27. A fault in my own tooling: two batches in one folder broke the spend ledger. These three batches were the first attempt at the sealed set
 
 ```
 ledger_fault_r1: 30 runs, 15 ended on the broken ledger.  20261202-012512-706-z15.jsonl line 4: JSONDecodeError: Extra data: line 1 column 17 (char 16)
 ledger_fault_r2: 30 runs, 30 ended on the broken ledger.  20261202-012724-172-z01.jsonl line 3: JSONDecodeError: Extra data: line 1 column 17 (char 16)
 ledger_fault_r3: 30 runs, 28 ended on the broken ledger.  20261202-012735-466-z01.jsonl line 3: JSONDecodeError: Extra data: line 1 column 17 (char 16)
+```
+
+## 28. Sealed set, question by question: on how many of the 30 questions one version beats another
+
+```
+-- analysis/25_sealed_paired.sql over sealed_phase1_r1, sealed_phase1_r2, sealed_phase1_r3, sealed_final_r1, sealed_final_r2, sealed_final_r3, sealed_ctxoff_r1, sealed_ctxoff_r2, sealed_ctxoff_r3, sealed_round2_r1, sealed_round2_r2, sealed_round2_r3
+comparison                                          questions_better  questions_worse  questions_same  runs_first  runs_second
+--------------------------------------------------  ----------------  ---------------  --------------  ----------  -----------
+1 shipped against the same code with the layer off  9                 5                16              72          63         
+2 layer off (both fixes) against round 1            9                 5                16              63          57         
+3 shipped against round 1                           10                4                16              72          57         
+4 round 1 against phase 1                           10                4                16              57          51         
+```
+
+## 29. The notes to the user on answers they were not built from: the earlier versions on the sealed set
+
+```
+150 answered runs in ['sealed_phase1_r1', 'sealed_phase1_r2', 'sealed_phase1_r3', 'sealed_final_r1', 'sealed_final_r2', 'sealed_final_r3'], 58 of them wrong
+  rows_left_out      on 107 answers, 44 of them wrong
+  rows_multiplied    on   2 answers,  2 of them wrong
+  versions_counted   on   4 answers,  4 of them wrong
+  wrong answers that carried a 'check this' or 'no row has' note: 6 of 58
+```
+
+## 30. The code version each batch of the second round recorded
+
+```
+set2_round2_r1         800f999 (40 runs)
+set2_round2_r2         800f999 (40 runs)
+set2_round2_r3         800f999 (40 runs)
+set2_ctxoff_r1         800f999 (40 runs)
+set2_ctxoff_r2         800f999 (40 runs)
+set2_ctxoff_r3         800f999 (40 runs)
+set1_round2_r1         800f999 (36 runs)
+set1_round2_r2         800f999 (36 runs)
+set1_round2_r3         800f999 (36 runs)
+sealed_round2_r1       e94f4df (30 runs)
+sealed_round2_r2       e94f4df (30 runs)
+sealed_round2_r3       e94f4df (30 runs)
+sealed_ctxoff_r1       e94f4df (30 runs)
+sealed_ctxoff_r2       e94f4df (30 runs)
+sealed_ctxoff_r3       e94f4df (30 runs)
+set2_twin_ctxoff_r1    c2ed6e6 (40 runs)
+set2_twin_ctxoff_r2    e94f4df (40 runs)
+set2_twin_ctxoff_r3    e94f4df (40 runs)
+set2_twin_ctxon_r1     c2ed6e6+dirty (40 runs)
+set2_twin_ctxon_r2     e94f4df (40 runs)
+set2_twin_ctxon_r3     e94f4df (40 runs)
+ledger_fault_r1        8f24c2c (30 runs)
+ledger_fault_r2        8f24c2c (30 runs)
+ledger_fault_r3        8f24c2c (30 runs)
+```
+
+## 31. Every measured run of the shipped agent replayed with today's code (recorded model replies, real queries)
+
+```
+318 runs of 9 batches replayed: {'same': 318}
+```
+
+## 32. A third question set by a second writer (24 questions, a different assistant model, no sight of the agent or of the other sets): runs that reached the outcome
+
+```
+1 phase 1                                 52 of 72   per run: [15, 19, 18]   wrong: 17   needless refusals: 2   failed: 1
+2 round 1 final                           53 of 72   per run: [19, 17, 17]   wrong: 13   needless refusals: 3   failed: 3
+3 the shipped code, context layer off     55 of 72   per run: [18, 18, 19]   wrong: 13   needless refusals: 3   failed: 1
+4 round 2 (shipped)                       63 of 72   per run: [21, 21, 21]   wrong: 6   needless refusals: 3   failed: 0
 ```
