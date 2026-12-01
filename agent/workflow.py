@@ -53,10 +53,13 @@ def render_answer(result: dict) -> str:
 
 
 def _tool(log, step: str, name: str, tool_input: dict, call):
+    """Call a tool and log its input and output. A long result is logged as its first 20 rows plus its
+    row count and fingerprint; the full result (up to ROW_CAP rows) is kept once, in the final event."""
     started = time.perf_counter()
     output = call()
     ok = not (isinstance(output, dict) and output.get("ok") is False)
-    log.event("tool_call", step=step, tool=name, input=tool_input, output=output, ok=ok,
+    shown = {**output, "rows": output["rows"][:20]} if isinstance(output, dict) and "rows" in output else output
+    log.event("tool_call", step=step, tool=name, input=tool_input, output=shown, ok=ok,
               latency_ms=round((time.perf_counter() - started) * 1000))
     return output
 
@@ -131,7 +134,7 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog) -> dict:
 
 def answer(question: str, llm: LLM, sandbox, catalog, runs_dir=config.RUNS, label: str = "") -> dict:
     """Run one question end to end and write its log. Returns the final event plus the log path."""
-    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:-3]  # to the millisecond: ids never collide
     run_id = f"{stamp}-{label or hashlib.sha256(question.encode()).hexdigest()[:6]}"
     log = RunLog(run_id, runs_dir)
     log.event("run_start", question=question, outcome_sentence=config.OUTCOME, snapshot=catalog.snapshot,

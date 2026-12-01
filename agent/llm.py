@@ -63,6 +63,7 @@ class LLM:
         self.recording = recording  # {request_hash: logged model_call} when replaying, else None
         self.extra = extra or {}
         keys = [v for k, v in sorted(os.environ.items()) if k.startswith(self.key_env) and v]
+        keys = keys[:int(os.environ.get("MAX_KEYS", len(keys) or 1))]  # MAX_KEYS=1: behave like one free account
         self.n_keys = len(keys)
         self._keys = itertools.cycle(keys) if keys else None
         self._lock = threading.Lock()
