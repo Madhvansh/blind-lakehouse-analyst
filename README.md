@@ -123,13 +123,32 @@ quoted text that was a substring of the query.
 Each change is a git tag with its batches in `runs/`: `phase1`, `fix-rate-limit`, `fix-plan-order`,
 `feature-text-value-guard`, `phase2`, `final`.
 
+### Code versions quoted in the logs
+
+Every run records the commit it ran on (`code` in its first line). Before publishing, the history was
+rewritten once to mask the provider's account ids in old log lines. Dates and content are otherwise
+unchanged, but five commit ids changed, so the ids in the logs map to today's history like this:
+
+| In the logs | Now | Tag |
+|---|---|---|
+| `37e8bba` | `37e8bba` | `phase1` |
+| `256b9e8` | `bfe1dd7` | `fix-rate-limit` |
+| `5fd9d50` | `d3c02b2` | `fix-plan-order` |
+| `87bba3d` | `6f102cb` | `feature-text-value-guard` |
+| `8b05bad` | `8b205df` | `phase2` |
+| `8d0a586` | `4f48605` | (the smaller-model batches) |
+| `582127b` | `d163dec` | `final` |
+
+A `+dirty` suffix means tracked files had uncommitted edits when the run started. In Phase 1 it is on every
+run for the wrong reason (the stamp counted the run's own log file; fixed in `fix-rate-limit`).
+
 ## Privacy
 
 - The model is sent: the prompt files in `agent/prompts`, the question as typed, catalog text, its own earlier
   output, and complaints written by code. `analysis/04` breaks the sent text down by origin.
 - The logs keep everything, including SQL and results. With real data they would stay on the machine that
   holds the data. They are committed here because the data is a public synthetic benchmark and a reviewer
-  should be able to read them. Provider organization ids were masked (`analysis/mask_account_ids.py`).
+  should be able to read them. Provider organization ids were masked, in every commit.
 - Never sent: rows, results, stored values, raw engine errors. In one Phase 1 run the engine quoted a store
   manager's name in an error; the log has it, the model was sent `'<hidden>'`.
 - `python -m analysis.egress` finds nothing in any request of the shipped agent and does find the leaks in the
