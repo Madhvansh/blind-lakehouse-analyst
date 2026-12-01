@@ -6,13 +6,14 @@ from pathlib import Path
 from . import config, runlog
 
 
-def _agent(args, recording=None):
+def _agent(args, recording=None, context=True):
     from .engine import Sandbox
     from .lake import Catalog
     from .llm import LLM
     if not config.CATALOG.exists():
         sys.exit("The lakehouse is not built yet. Run:  python -m agent setup")
-    return LLM(args.provider, args.model, recording=recording), Sandbox(), Catalog()
+    from .context import attach
+    return LLM(args.provider, args.model, recording=recording), Sandbox(), attach(Catalog(), on=context)
 
 
 def cmd_setup(args):
@@ -22,6 +23,7 @@ def cmd_setup(args):
     print(f"built {len(tables)} tables, {sum(len(t['columns']) for t in tables.values())} columns, "
           f"{sum(t['rows'] for t in tables.values()):,} rows in {config.LAKE}")
     print("snapshot:", catalog["snapshot"])
+    print(catalog["context"])
 
 
 def cmd_ask(args):
@@ -71,7 +73,8 @@ def cmd_replay(args):
     start, old = events[0], next(e for e in events if e["kind"] == "final")
     recording = {e["request_hash"]: e for e in events if e["kind"] == "model_call"}
     args.provider, args.model = start["provider"], start["model"]
-    llm, sandbox, catalog = _agent(args, recording)
+    # a recording is replayed the way it was made: with or without the context layer
+    llm, sandbox, catalog = _agent(args, recording, context=start.get("context", False))
     new = answer(start["question"], llm, sandbox, catalog, Path(args.out), label="replay")
     sandbox.close()
     print("recorded:", old["outcome"], "|", old["answer"].splitlines()[0])

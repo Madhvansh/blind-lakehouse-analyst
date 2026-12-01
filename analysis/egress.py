@@ -1,16 +1,18 @@
 """Privacy check on what was actually sent to the model.    python -m analysis.egress phase1
 
-The claim: the model is sent the question, prompt files from this repository, and catalog text (names,
-types, counts). It is never sent a row or a query result.
+The claim: the model is sent the question, prompt files from this repository, catalog text (names, types,
+counts) and, since the second round, the context layer (reviewed sentences on what tables and columns mean,
+and structure found by profiling). It is never sent a row, a stored value or a query result.
 
 The check does not trust any "nothing leaked" flag. It reads the request bodies saved in the run logs and
-looks at every part that my code built at run time (origin = catalog or validator). It reports:
+looks at every part that my code built at run time (origin = catalog, context or validator). It reports:
   1. any text cell value from the lakehouse (3 or more characters with at least one letter, whole word,
      not itself a catalog name);
   2. any cell of that run's own query result (4 or more characters);
   3. in validator text: any number with a decimal point or 5 or more digits;
-  4. in catalog text: any number that is not a count stored in catalog.json (rows, columns, distinct
-     values), a percentage, or part of a type such as DECIMAL(7,2).
+  4. in catalog and context text: any number that is not a count stored in catalog.json (rows, columns,
+     distinct values), a percentage, part of a type such as DECIMAL(7,2), or a number that stands in a
+     reviewed sentence of context/notes.json.
 Rule 1 skips all-digit text cells ("192", a street number) because they collide with row counts; rule 4
 covers numbers in catalog text instead. The first version of this scan had no such rule and reported 358
 false findings, every one a street number matching part of a row count.
@@ -26,50 +28,35 @@ match everything ("M", "Y", "1").
 import re
 import sys
 
-import duckdb
-
-from agent import config, runlog
+from agent import config, privacy, runlog
 from agent.lake import Catalog
+from agent.privacy import whole_word_hits  # noqa: F401  (tests import it from here)
+
+SCANNED = ("catalog", "context", "validator")
 
 
 def lake_text_values() -> set:
-    catalog, con, values = Catalog(), duckdb.connect(), set()
-    names = {n.lower() for n in catalog.names()}
-    for table, info in catalog.tables.items():
-        path = (config.LAKE / f"{table}.parquet").as_posix()
-        for column in info["columns"]:
-            if column["type"] == "VARCHAR":
-                found = con.execute(f'SELECT DISTINCT "{column["name"]}" FROM read_parquet(\'{path}\')').fetchall()
-                values.update(v.strip() for (v,) in found if v and len(v.strip()) >= 3)
-    return {v for v in values if v.lower() not in names and any(ch.isalpha() for ch in v)}
+    return privacy.lake_text_values(Catalog().names())
 
 
 def catalog_counts() -> set:
-    """Every count the catalog file holds. Catalog text sent to the model may contain no other number."""
+    """Every count the catalog file holds, plus the numbers that stand in reviewed sentences of the context
+    layer. Catalog and context text sent to the model may contain no other number."""
     counts = set()
     for info in Catalog().tables.values():
         counts.update({str(info["rows"]), str(len(info["columns"]))})
         counts.update(str(c["distinct"]) for c in info["columns"])
+    from agent import context
+    if context.BUILT.exists():
+        layer = context.Context()
+        counts.update(n.replace(",", "") for n in layer.sent_numbers())
+        counts.update(str(h["entities"]) for h in layer.data["history"].values())
     return counts
 
 
 def stray_numbers(catalog_text: str, counts: set) -> list:
     text = re.sub(r"\(\d+,\s*\d+\)|\d+(\.\d+)?%", " ", catalog_text)  # drop DECIMAL(7,2) and percentages
-    return [n for n in re.findall(r"\d[\d,]*", text) if n.replace(",", "") not in counts]
-
-
-def whole_word_hits(text: str, values) -> list:
-    hits = []
-    for value in values:
-        start = text.find(value)
-        while start != -1:
-            before = text[start - 1] if start else " "
-            after = text[start + len(value)] if start + len(value) < len(text) else " "
-            if not (before.isalnum() or before == "_") and not (after.isalnum() or after == "_"):
-                hits.append(value)
-                break
-            start = text.find(value, start + 1)
-    return hits
+    return [n for n in re.findall(r"\d[\d,]*", text) if n.replace(",", "").strip() and n.replace(",", "") not in counts]
 
 
 def scan(batches: list) -> list:
@@ -90,7 +77,7 @@ def scan(batches: list) -> list:
                 for part in e["request"]:
                     text, origin = part["text"], part["origin"]
                     where = f"{batch}/{path.name} seq {e['seq']} ({origin})"
-                    if origin not in ("catalog", "validator"):
+                    if origin not in SCANNED:
                         continue
                     if text not in seen:  # the same catalog text is sent in many runs: scan it once
                         seen[text] = whole_word_hits(text, values)
@@ -99,7 +86,7 @@ def scan(batches: list) -> list:
                     if origin == "validator":
                         found += [("number in validator text", n) for n in re.findall(r"\d+\.\d+|\d{5,}", text)]
                     else:
-                        found += [("number in catalog text that is not a catalog count", n)
+                        found += [(f"number in {origin} text that is not a catalog count", n)
                                   for n in stray_numbers(text, counts)]
                     findings += [(where, kind, value) for kind, value in found if value.lower() not in known]
     return findings
@@ -113,5 +100,5 @@ if __name__ == "__main__":
     print(f"scanned {calls} model requests in {batches}")
     for where, kind, value in found:
         print(f"  FOUND {kind}: {value!r} at {where}")
-    print("CLEAN: no row or result value was sent" if not found else f"{len(found)} findings")
+    print("CLEAN: no row, stored value or result value was sent" if not found else f"{len(found)} findings")
     sys.exit(1 if found else 0)

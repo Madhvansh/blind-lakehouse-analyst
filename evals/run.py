@@ -43,6 +43,8 @@ def main():
     parser.add_argument("--model", default=None)
     parser.add_argument("--mode", default="steps", choices=["steps", "loop"])
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--context", default="on", choices=["on", "off"],
+                        help="off = the catalog-only agent: names, types and counts, no context layer")
     parser.add_argument("--show-values", action="store_true",
                         help="EXPERIMENT, not the shipped agent: also send the model the values of small text columns")
     args = parser.parse_args()
@@ -58,6 +60,8 @@ def main():
     if args.show_values:
         from .experiments import ValuesShown
         catalog = ValuesShown()
+    from agent.context import attach
+    attach(catalog, on=args.context == "on" and not args.show_values)
 
     def one(q: dict) -> dict:
         if not hasattr(local, "sandbox"):

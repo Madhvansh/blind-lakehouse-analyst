@@ -19,7 +19,7 @@ import re
 import subprocess
 import time
 
-from . import config, literals
+from . import checks, config, literals
 from .llm import LLM, parse_json
 from .runlog import RunLog
 
@@ -104,10 +104,13 @@ def _tool(log, step: str, name: str, tool_input: dict, call):
 
 def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog) -> dict:
     ask = {"role": "user", "origin": "user", "text": "Question: " + question}
+    layer = getattr(catalog, "layer", None)  # the context layer, or None for the catalog-only agent
 
     # 1 pick tables
     parts = [{"role": "system", "origin": "static", "text": PICK_PROMPT}, ask,
-             {"role": "user", "origin": "catalog", "text": "Tables:\n" + catalog.table_list()}]
+             # with the context layer each table comes with one reviewed sentence on what a row of it is
+             {"role": "user", "origin": "context" if layer else "catalog",
+              "text": "Tables:\n" + (layer.table_list() if layer else catalog.table_list())}]
     tables = None
     for _ in range(2):
         pick = parse_json(llm.chat(log, "pick_tables", parts))
@@ -128,11 +131,15 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog) -> dict:
         return {"outcome": "failed", "answer": "Failed: the model did not pick usable tables."}
 
     # 2 look up the columns of the picked tables
-    cards = _tool(log, "lookup", "catalog_lookup", {"tables": tables}, lambda: catalog.cards(tables))
+    if layer:  # columns with where they point and what they mean, then the notes that apply to these tables
+        cards = _tool(log, "lookup", "context_lookup", {"tables": tables},
+                      lambda: layer.cards(tables) + "\n\nNotes:\n- " + "\n- ".join(layer.notes_for(tables)))
+    else:
+        cards = _tool(log, "lookup", "catalog_lookup", {"tables": tables}, lambda: catalog.cards(tables))
 
     # 3 plan + SQL, 4 check, 5 run. A failed check sends the complaint back to step 3.
     parts = [{"role": "system", "origin": "static", "text": WRITE_PROMPT}, ask,
-             {"role": "user", "origin": "catalog", "text": "Columns:\n" + cards}]
+             {"role": "user", "origin": "context" if layer else "catalog", "text": "Columns:\n" + cards}]
     last_complaint, asked_about_values = None, False
     for attempt in range(1 + config.MAX_SQL_RETRIES):
         draft = parse_json(llm.chat(log, "write_sql", parts))
@@ -169,7 +176,7 @@ def _fail(log, step: str, check: str, complaint: str) -> str:
 def _check_and_run(sql: str, question: str, sandbox, catalog, log, may_ask_about_values: bool):
     """Steps 4 and 5 for one query. Returns (final answer, None, False) or (None, complaint for the model,
     whether that complaint was the guard's one question about absent values)."""
-    names = catalog.names()
+    names, layer = catalog.names(), getattr(catalog, "layer", None)
     checked = _tool(log, "check", "sql_check", {"sql": sql}, lambda: sandbox.check(sql))
     if not checked["ok"]:
         return None, _fail(log, "check", "engine_accepts_read_only_query",
@@ -178,10 +185,11 @@ def _check_and_run(sql: str, question: str, sandbox, catalog, log, may_ask_about
 
     # The guard: are the text values in the query stored in the data? Checked here, never shown to the model.
     guard = _tool(log, "check", "text_value_check", {"sql": sql},
-                  lambda: literals.check(sql, catalog, sandbox, None, question))
+                  lambda: literals.check(sql, catalog, sandbox, layer.book if layer else None, question))
     absent = guard["absent"]
-    if guard["missing"] and may_ask_about_values:  # asked once per run; see literals.py, steps 6 and 7
-        return None, _fail(log, "check", "text_values_exist_in_data", literals.complaint(guard["missing"])), True
+    if (guard["missing"] or guard["misused"]) and may_ask_about_values:  # asked once per run; see literals.py
+        return None, _fail(log, "check", "text_values_exist_in_data",
+                           literals.complaint(guard["missing"], guard["misused"])), True
     absent = absent + [{**m, "why": "still absent after the model was asked once"} for m in guard["missing"]]
     log.event("gate", step="check", check="text_values_exist_in_data", passed=True, repaired=len(guard["repairs"]),
               absent=len(absent))
@@ -199,10 +207,14 @@ def _check_and_run(sql: str, question: str, sandbox, catalog, log, may_ask_about
     if not same:
         notes.append("Warning: a second run of this query returned a different result, so this answer may not "
                      "repeat (for example a top-N cut through tied rows).")
+    # What the query did to rows (left out, multiplied, versions counted). For the user; see checks.py.
+    warnings = (_tool(log, "review", "row_review", {"sql": sql}, lambda: checks.review(sql, catalog, layer))
+                if layer else [])
+    notes += [w["text"] for w in warnings]
     return {"outcome": "answered", "answer": "\n".join([render_answer(result)] + notes), "sql": sql,
             "columns": result["columns"], "rows": result["rows"], "row_count": result["row_count"],
             "fingerprint": result["fingerprint"], "second_run_same": same, "repairs": guard["repairs"],
-            "absent_values": absent}, None, False
+            "absent_values": absent, "warnings": warnings}, None, False
 
 
 def answer(question: str, llm: LLM, sandbox, catalog, runs_dir=config.RUNS, label: str = "",
@@ -212,8 +224,10 @@ def answer(question: str, llm: LLM, sandbox, catalog, runs_dir=config.RUNS, labe
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:-3]  # to the millisecond: ids never collide
     run_id = f"{stamp}-{label or hashlib.sha256(question.encode()).hexdigest()[:6]}"
     log = RunLog(run_id, runs_dir)
-    log.event("run_start", question=question, outcome_sentence=config.OUTCOME, snapshot=catalog.snapshot,
+    sentence = config.OUTCOME_WITH_CONTEXT if getattr(catalog, "layer", None) else config.OUTCOME
+    log.event("run_start", question=question, outcome_sentence=sentence, snapshot=catalog.snapshot,
               provider=llm.provider, model=llm.model, mode=mode, prompts=PROMPT_VERSION, code=CODE_VERSION,
+              context=getattr(catalog, "layer", None) is not None,
               replay=llm.recording is not None)
     try:
         final = steps(question, llm, sandbox, catalog, log)

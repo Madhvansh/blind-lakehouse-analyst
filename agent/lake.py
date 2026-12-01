@@ -36,6 +36,8 @@ def build(scale: float = config.SCALE) -> dict:
         catalog["tables"][table] = {"rows": rows, "columns": columns}
     catalog["snapshot"] = f"tpcds-sf{scale}-{digest.hexdigest()[:12]}"
     config.CATALOG.write_text(json.dumps(catalog, indent=1), encoding="utf-8")
+    from . import context  # the context layer is built from the same data, right after the catalog
+    catalog["context"] = context.summary(context.build(con, catalog["tables"]))
     return catalog
 
 

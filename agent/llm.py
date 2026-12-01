@@ -4,6 +4,8 @@ Every request is built from labelled parts. Each part says where its text came f
   static     a prompt file in this repository
   user       the question as typed
   catalog    table names, column names, types and counts
+  context    the context layer: the same names and counts, where columns point, and reviewed sentences on
+             what tables and columns mean (agent/context.py). Never a stored value
   model      the model's own earlier output, passed forward
   validator  a complaint written by code after a check failed
 The full request and the reply go into the run log, so "what did the model see" is answered by the log.

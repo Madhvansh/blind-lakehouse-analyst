@@ -13,6 +13,17 @@ OUTCOME = (
     "sent only the catalog (table names, column names, types and counts) and never a row or a query result."
 )
 
+# The sentence above was written before the first run and is what Phase 1 and the first round of Phase 2
+# were built and measured against. The second round changed one part of it, on evidence from the logs and
+# in the open: the model may also be sent the context layer. What may never be sent got stricter, not
+# looser: a stored value is now named, and the build refuses a context layer that contains one.
+OUTCOME_WITH_CONTEXT = (
+    "Given a plain-English question about a 24-table retail lakehouse, return the correct answer and the "
+    "single read-only SQL query that produced it, or say the lakehouse cannot answer it, while the model is "
+    "sent only the catalog and its context layer (names, types, counts, and reviewed sentences on what the "
+    "tables and columns mean) and never a row, a stored value or a query result."
+)
+
 SCALE = 0.1              # TPC-DS scale factor: 24 tables, about 38 MB of Parquet
 ROW_CAP = 1000           # rows of a result that are kept and shown
 HARD_CAP = 200_000       # rows of a result that are read at all

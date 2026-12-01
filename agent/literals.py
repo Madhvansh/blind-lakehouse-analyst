@@ -36,6 +36,7 @@ from sqlglot.tokens import TokenType
 from . import config
 
 MAX_VALUES_SHOWN = 60  # a column with more distinct values than this is described by its count instead
+ORDERING = (TokenType.GT, TokenType.GTE, TokenType.LT, TokenType.LTE, TokenType.LIKE, TokenType.ILIKE)
 CODEBOOK = config.ROOT / "context" / "codebook.json"
 
 
@@ -83,6 +84,8 @@ def comparisons(sql: str, catalog) -> list:
             operator, excludes = j - 1, False
         elif j == i - 1 and tokens[j].token_type in (TokenType.EQ, TokenType.NEQ):
             operator, excludes = j, tokens[j].token_type == TokenType.NEQ
+        elif j == i - 1 and tokens[j].token_type in ORDERING:  # col > 'x', col LIKE 'x': not an equality
+            operator, excludes = j, None
         else:
             continue
         k = operator - 1
@@ -93,7 +96,7 @@ def comparisons(sql: str, catalog) -> list:
         column = tokens[k].text
         qualified = k >= 2 and tokens[k - 1].token_type == TokenType.DOT
         before = k - (3 if qualified else 1)
-        if before >= 0 and tokens[before].token_type == TokenType.NOT:  # NOT col = 'x'
+        if before >= 0 and tokens[before].token_type == TokenType.NOT and excludes is not None:  # NOT col = 'x'
             excludes = not excludes
         if qualified:
             owners = [aliases[tokens[k - 2].text]] if tokens[k - 2].text in aliases else []
@@ -149,9 +152,9 @@ def check(sql: str, catalog, sandbox, codebook: CodeBook = None, question: str =
     try:
         found = comparisons(sql, catalog)
     except sqlglot.errors.SqlglotError as error:  # the engine accepted it, this parser did not: skip the guard
-        return {"ok": True, "sql": sql, "repairs": [], "absent": [], "missing": [], "queries": [],
+        return {"ok": True, "sql": sql, "repairs": [], "absent": [], "missing": [], "misused": [], "queries": [],
                 "skipped": str(error)[:120]}
-    repairs, absent, missing, queries, edits, decided = [], [], [], [], [], {}
+    repairs, absent, missing, misused, queries, edits, decided = [], [], [], [], [], [], {}
 
     def stored_values(table, column, value):
         lookup = f"SELECT DISTINCT {column} FROM {table} WHERE lower(trim({column})) = lower(trim({_quote(value)}))"
@@ -168,6 +171,10 @@ def check(sql: str, catalog, sandbox, codebook: CodeBook = None, question: str =
 
     for c in found:
         table, column, value = c["table"], c["column"], c["value"]
+        if c["excludes"] is None:  # col > 'x' or col LIKE 'x'. On a coded column that compares letters (set2 s29:
+            if codebook and f"{table}.{column}" in codebook.coded:  # a spend band tested with > '10000')
+                misused.append({"table": table, "column": column, "value": value})
+            continue
         key = (table, column, value, c["excludes"])
         if key not in decided:
             distinct = next(x for x in catalog.tables[table]["columns"] if x["name"] == column)["distinct"]
@@ -197,18 +204,26 @@ def check(sql: str, catalog, sandbox, codebook: CodeBook = None, question: str =
     fixed = sql
     for start, end, text in sorted(edits, reverse=True):  # from the end, so earlier positions stay valid
         fixed = fixed[:start] + text + fixed[end + 1:]
-    return {"ok": not missing, "sql": fixed, "repairs": repairs, "absent": absent, "missing": missing,
-            "queries": queries}
+    return {"ok": not missing and not misused, "sql": fixed, "repairs": repairs, "absent": absent,
+            "missing": missing, "misused": misused, "queries": queries}
 
 
-def complaint(missing: list) -> str:
+def complaint(missing: list, misused: list = ()) -> str:
     """What the model is told, once. Only its own values, the column names and the catalog's distinct counts."""
-    lines = [f"{m['table']}.{m['column']} has no value '{m['value']}' (the column holds {m['distinct']:,} distinct values)"
-             for m in missing]
-    return ("These text values are not in the data: " + "; ".join(lines) + ". You cannot see the stored values. "
-            "If a value is your own guess at how something is stored, write it the way the question says it, or "
-            "use a different column. If the question really asks about that value, keep the query as it is: a "
-            "value with no rows is then the answer. Do not remove a condition to get past this check.")
+    said = []
+    if misused:
+        said.append("; ".join(f"{m['table']}.{m['column']} is coded text, so comparing it with >, < or LIKE compares "
+                              "letters, not amounts" for m in misused) +
+                    ". Use = or IN with the plain words the question uses for that band or group.")
+    if missing:
+        lines = [f"{m['table']}.{m['column']} has no value '{m['value']}' (the column holds {m['distinct']:,} distinct values)"
+                 for m in missing]
+        said.append("These text values are not in the data: " + "; ".join(lines) + ". You cannot see the stored "
+                    "values. If a value is your own guess at how something is stored, write it the way the question "
+                    "says it, or use a different column. If the question really asks about that value, keep the "
+                    "query as it is: a value with no rows is then the answer. Do not remove a condition to get past "
+                    "this check.")
+    return " ".join(said)
 
 
 def explain_absent(absent: list) -> list:
