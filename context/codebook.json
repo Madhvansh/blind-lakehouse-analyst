@@ -20,8 +20,8 @@
    "Primary": ["primary", "primary school", "elementary"],
    "Secondary": ["secondary", "secondary school", "high school"],
    "College": ["college", "some college", "partial college", "college educated"],
-   "2 yr Degree": ["2 yr degree", "2 yr", "2yr", "2 year degree", "two year degree", "two-year degree", "associate degree", "associates degree"],
-   "4 yr Degree": ["4 yr degree", "4 yr", "4yr", "4 year degree", "four year degree", "four-year degree", "bachelor", "bachelors", "bachelor degree", "bachelors degree"],
+   "2 yr Degree": ["2 yr degree", "2 yr", "2yr", "2 year", "2 year degree", "two year", "two year degree", "two year college", "associate degree", "associates degree"],
+   "4 yr Degree": ["4 yr degree", "4 yr", "4yr", "4 year", "4 year degree", "four year", "four year degree", "four year college", "bachelor", "bachelors", "bachelor degree", "bachelors degree"],
    "Advanced Degree": ["advanced degree", "advanced", "graduate degree", "postgraduate", "masters", "masters degree"],
    "Unknown": ["unknown"]
   },

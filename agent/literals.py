@@ -195,8 +195,11 @@ def check(sql: str, catalog, sandbox, codebook: CodeBook = None, question: str =
                                    "stored_values": listing(table, column, distinct)})
             else:
                 decided[key] = None
+                # A coded column has a closed vocabulary, so a word the code book does not know is more likely
+                # a different wording than a new member: there the model is asked (set 1, q06: 'Four-Year').
+                coded = codebook is not None and f"{table}.{column}" in codebook.coded
                 why = ("it only excludes rows" if c["excludes"] else
-                       "the question names it" if _named_in(question, value) else None)
+                       "the question names it" if _named_in(question, value) and not coded else None)
                 target = absent if why else missing
                 target.append({**entry, "why": why, "stored_values": listing(table, column, distinct)})
         if decided[key] is not None:
