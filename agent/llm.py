@@ -18,6 +18,7 @@ import random
 import re
 import threading
 import time
+from pathlib import Path
 
 import httpx
 from dotenv import load_dotenv
@@ -25,7 +26,8 @@ from dotenv import load_dotenv
 from . import config
 
 load_dotenv(os.environ.get("AGENT_ENV_FILE") or config.ROOT / ".env")  # keys live in .env, never in the repository
-SPEND_FILE = config.ROOT / ".spend.json"
+SPEND_DIR = Path(os.environ.get("AGENT_SPEND_DIR") or config.ROOT / ".spend")  # paid calls: one file per process
+_LEDGER = f"{os.getpid()}-{random.randrange(16 ** 8):08x}.log"                # this process's own file
 _spend_lock = threading.Lock()
 
 
@@ -47,12 +49,37 @@ def parse_json(text: str):
         return None
 
 
+def spent() -> float:
+    """What paid calls have cost so far in this folder: the sum of every line of every process's ledger."""
+    total = 0.0
+    for ledger in SPEND_DIR.glob("*.log") if SPEND_DIR.exists() else []:
+        for line in ledger.read_text(encoding="utf-8", errors="ignore").splitlines():
+            try:
+                total += float(line)
+            except ValueError:  # a line that cannot be read is skipped, never fatal
+                pass
+    old = config.ROOT / ".spend.json"  # the first version's file: read what it holds, even if it is damaged
+    if old.exists():
+        number = re.search(r"\d+\.\d+|\d+", old.read_text(encoding="utf-8", errors="ignore"))
+        total += float(number.group(0)) if number else 0.0
+    return total
+
+
 def _add_spend(usd: float) -> None:
-    """Paid calls only. Stops the process once the cap in PAID_CAP_USD (default 3) is reached."""
+    """Paid calls only. Stops the process once the cap in PAID_CAP_USD (default 3) is reached.
+
+    Each process appends to a ledger file of its own, and the total is the sum over all of them.
+    The first version kept one JSON total in one file and rewrote it on every call, under a lock that only
+    threads share. Two batches started in the same folder are two processes. On 2 Dec they rewrote the file in
+    the same instant and left `{"usd": 0.47455}}` behind; every later model call in both batches died reading
+    it (runs/ledger_fault_r2: 30 of 30 runs ended with JSONDecodeError).
+    My first fix, one shared file that every process appends to, failed its own test: four processes, 600
+    appends, 555 lines arrived. What must not be shared is now not shared."""
     with _spend_lock:
-        total = json.loads(SPEND_FILE.read_text())["usd"] if SPEND_FILE.exists() else 0.0
-        total += usd
-        SPEND_FILE.write_text(json.dumps({"usd": round(total, 6)}))
+        SPEND_DIR.mkdir(exist_ok=True)
+        with open(SPEND_DIR / _LEDGER, "a", encoding="utf-8") as ledger:
+            ledger.write(f"{usd:.6f}\n")
+        total = spent()
     if total >= float(os.environ.get("PAID_CAP_USD", "3")):
         raise RuntimeError(f"paid model budget reached: {total:.2f} USD")
 

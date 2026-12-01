@@ -40,6 +40,34 @@ def test_unused_tokens_are_given_back():
     assert budget.reserve(4000) == 0.0
 
 
+def test_two_processes_can_write_the_spend_ledger_at_once(tmp_path):
+    """Found on 2 Dec: two batches started in one folder rewrote the old one-number ledger in the same instant,
+    left `{"usd": 0.47455}}` behind, and every later run in both batches died reading it
+    (runs/ledger_fault_r2: 30 of 30). Four processes, 150 paid calls each, all at once, in one folder.
+    A first fix (one file, every process appends) failed this test: 555 of 600 lines arrived."""
+    import os
+    import subprocess
+    import sys
+    code = ("from agent import llm\n"
+            "for _ in range(150):\n"
+            "    llm._add_spend(0.001)\n")
+    env = {**os.environ, "AGENT_SPEND_DIR": str(tmp_path), "PAID_CAP_USD": "1000"}
+    workers = [subprocess.Popen([sys.executable, "-c", code], env=env) for _ in range(4)]
+    assert [w.wait() for w in workers] == [0, 0, 0, 0]
+    lines = [line for file in tmp_path.glob("*.log") for line in file.read_text(encoding="utf-8").splitlines()]
+    assert len(list(tmp_path.glob("*.log"))) == 4 and len(lines) == 600 and set(lines) == {"0.001000"}
+
+
+def test_a_damaged_ledger_line_is_skipped_not_fatal(tmp_path, monkeypatch):
+    from agent import llm
+    (tmp_path / "old.log").write_text('0.250000\n{"usd": 0.47455}}\n0.250000\n', encoding="utf-8")
+    monkeypatch.setattr(llm, "SPEND_DIR", tmp_path)
+    monkeypatch.setattr(llm.config, "ROOT", tmp_path)  # no ledger of the first kind next to it
+    monkeypatch.setenv("PAID_CAP_USD", "1000")
+    llm._add_spend(0.5)
+    assert abs(llm.spent() - 1.0) < 1e-9  # the damaged line is skipped, the three good ones count
+
+
 def test_never_believes_more_than_the_provider_reports():
     budget = Budget(6000)
     budget.learn({"x-ratelimit-limit-tokens": "8000", "x-ratelimit-remaining-tokens": "500"})

@@ -7,3 +7,4 @@ lake/
 .pytest_cache/
 runs/demo_replay/
 lake_twin/
+.spend/

@@ -27,6 +27,15 @@ def main(_batches=None) -> None:
     married = one("SELECT count(*) FROM customer_demographics WHERE cd_marital_status = 'Married'")
     coded = one("SELECT count(*) FROM customer_demographics WHERE cd_marital_status = 'M'")
     print(f"rows where marital status = 'Married': {married}   where it = 'M': {coded:,}   (no error either way)")
+    # Found in the second round, by the checks of the context layer (two sentences I wrote were false).
+    products = one("SELECT count(DISTINCT i_item_id) FROM item")
+    print(f"item: {catalog.tables['item']['rows']:,} rows are records of {products:,} products (earlier records are kept)")
+    off = one("SELECT count(*) FROM date_dim WHERE d_qoy <> CAST((d_moy + 2) / 3 AS BIGINT)")
+    first = one("SELECT count(*) FROM date_dim WHERE d_qoy <> CAST((d_moy + 2) / 3 AS BIGINT) AND d_dom = 1 AND d_moy IN (4, 7, 10)")
+    print(f"calendar days whose quarter column differs from the quarter of their month: {off} "
+          f"({first} of them are the 1st of April, July or October)")
+    days = sandbox.run("SELECT DISTINCT d_day_name FROM date_dim WHERE d_weekend = 'Y' ORDER BY 1")["rows"]
+    print(f"the calendar's weekend flag is set on: {', '.join(r[0] for r in days)}")
     sandbox.close()
 
 
