@@ -147,7 +147,8 @@ Each change is a git tag with its batches in `runs/`: `phase1`, `fix-rate-limit`
 `feature-context-layer`, `round2` and `round2-shipped`. The three-run numbers of the shipped agent on the
 first two sets were measured at `round2`; `round2-shipped` differs from it in the wording of the notes to
 the user and in the spend ledger, and in nothing that is sent to the model. The sealed set and the twin
-were run at `round2-shipped`.
+were run at `round2-shipped`. The head of `main` adds to that tag only the reports, the documents, the batches
+and one fix to the notes for the user (below).
 
 ### Code versions quoted in the logs
 
@@ -190,7 +191,9 @@ run for the wrong reason (the stamp counted the run's own log file; fixed in `fi
 row, a column and the order. The token budget by eight threads asking at once, the spend ledger by four
 processes writing at once. The guard and the privacy boundary against the real data, with planted leaks.
 The context layer by planting a false sentence, which setup must drop, and a sentence with a stored value,
-which setup must refuse.
+which setup must refuse. Run in a fresh clone with a fresh install, three of them failed where all passed on
+my machine: the parser library there is the published one, a field has another name, and the notes about
+rows had silently vanished. Fixed; `RESULTS.md` now regenerates byte for byte in a fresh clone.
 
 ## Repository map
 
