@@ -4,25 +4,110 @@ The model never sees a stored value, so it has to guess them: 'Married' where th
 'Q4' where it stores '2000Q4'. A wrong guess is not an error to the engine. The query runs, matches no
 row, and the answer is "no rows" or an empty total that looks like a result.
 
-This guard runs after the engine has accepted the query and before the query is trusted:
-  1. find every comparison of a text column with a text value (col = 'x', col <> 'x', col IN ('x', 'y'));
-  2. ask the engine whether each value exists in its column;
-  3. if the only difference is upper or lower case ('books' for 'Books'), fix it here and say so;
-  4. otherwise the caller tells the model only this: "your value 'x' is not in column c". Nothing stored
-     is revealed. If the model still cannot fix it, the user is shown the stored values. It is their data.
+Second version. The first one treated every value it could not find as a mistake and sent the model back
+to change it. The second question set showed what that does when the value is right (runs/set2_final_r1):
+  s35  "stores in California": the model wrote s_state = 'CA'. No store is in California, so the true answer
+       is 0. The guard rejected 'CA'; the model then dropped the condition and answered 275,460.
+  s10  p_channel_email = 'Y' was rejected the same way and the rewrite was wrong.
+A value that is not in the data is not always a spelling mistake. Sometimes the thing asked about is not
+there, and saying so is the answer. So now each compared value goes through these steps, in this order:
+  1 it is stored as written                         nothing to do
+  2 only letter case or spacing differs             the stored spelling is used
+  3 the code book knows the word                    the stored code is used ('Married' is M). If that code
+    (context/codebook.json, reviewed, local)        has no row here ('CA' for a store), the query still runs
+  4 it sits in an exclusion (<>, NOT IN)            the query runs as written
+  5 the question itself contains the value          the query runs as written: the user named it
+  6 none of the above, first time in this run       the model is told its value is absent, and that it must
+                                                    not drop the condition
+  7 none of the above, again                        the query runs as written
+Whenever a query runs with a value no row has, the answer says so and shows the user the stored values.
+The model is never shown a stored value at any step.
 
-Step 3 used to do more. The first version also mapped a value to a stored initial letter or to a stored
-word it contained. A review found it would turn 'Separated' into 'S', which this data uses for single.
-A silent wrong repair is worse than no repair, so only the case rule is left.
+Fixing a value now replaces that one piece of the query text. The first version replaced every occurrence
+of the quoted word, which would also have changed an output label spelled the same way (found in review).
 """
+import json
+import re
+
 import sqlglot
 from sqlglot import exp
+from sqlglot.tokens import TokenType
+
+from . import config
 
 MAX_VALUES_SHOWN = 60  # a column with more distinct values than this is described by its count instead
+CODEBOOK = config.ROOT / "context" / "codebook.json"
+
+
+def _plain(text: str) -> str:
+    """How a word is compared with the code book: lower case, no $ or thousands commas, hyphens as spaces."""
+    text = re.sub(r"(?<=\d),(?=\d)", "", text.lower().replace("$", ""))
+    return " ".join(text.replace("-", " ").replace("_", " ").split())
+
+
+class CodeBook:
+    """Reviewed plain words for stored codes. Local only: nothing in it is ever sent to the model."""
+
+    def __init__(self, coded: dict = None, path=CODEBOOK):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        self.coded = coded or {}                      # "table.column" -> vocabulary name (from the context layer)
+        self.words = {}                               # vocabulary -> {plain word: member}
+        for name, members in data["vocabularies"].items():
+            words = {}
+            for member, aliases in members.items():
+                for word in [member] + aliases:
+                    assert words.setdefault(_plain(word), member) == member, f"{name}: '{word}' means two members"
+            self.words[name] = words
+
+    def member(self, table: str, column: str, value: str):
+        vocabulary = self.coded.get(f"{table}.{column}")
+        return self.words[vocabulary].get(_plain(value)) if vocabulary else None
+
+
+def comparisons(sql: str, catalog) -> list:
+    """Every place where a text column is compared with a quoted value: col = 'x', col <> 'x', col IN ('x', 'y').
+    Each entry says which table and column, the value, where the quoted value sits in the query text, and
+    whether the comparison excludes rows (<>, NOT IN, NOT col = ...)."""
+    tree = sqlglot.parse_one(sql, read="postgres")
+    aliases = {t.alias_or_name: t.name for t in tree.find_all(exp.Table) if t.name in catalog.tables}
+    text_columns = {(name, c["name"]) for name, info in catalog.tables.items()
+                    for c in info["columns"] if c["type"] == "VARCHAR"}
+    tokens, found = sqlglot.tokenize(sql, read="postgres"), []
+    for i, token in enumerate(tokens):
+        if token.token_type != TokenType.STRING:
+            continue
+        j = i - 1
+        while j >= 0 and tokens[j].token_type in (TokenType.COMMA, TokenType.STRING):  # earlier members of IN (...)
+            j -= 1
+        if j >= 1 and tokens[j].token_type == TokenType.L_PAREN and tokens[j - 1].token_type == TokenType.IN:
+            operator, excludes = j - 1, False
+        elif j == i - 1 and tokens[j].token_type in (TokenType.EQ, TokenType.NEQ):
+            operator, excludes = j, tokens[j].token_type == TokenType.NEQ
+        else:
+            continue
+        k = operator - 1
+        if k >= 0 and tokens[k].token_type == TokenType.NOT:  # col NOT IN (...)
+            excludes, k = not excludes, k - 1
+        if k < 0 or tokens[k].token_type not in (TokenType.VAR, TokenType.IDENTIFIER):
+            continue
+        column = tokens[k].text
+        qualified = k >= 2 and tokens[k - 1].token_type == TokenType.DOT
+        before = k - (3 if qualified else 1)
+        if before >= 0 and tokens[before].token_type == TokenType.NOT:  # NOT col = 'x'
+            excludes = not excludes
+        if qualified:
+            owners = [aliases[tokens[k - 2].text]] if tokens[k - 2].text in aliases else []
+        else:  # no alias on the column: it must belong to exactly one of the query's tables
+            owners = [t for t in set(aliases.values()) if (t, column) in text_columns]
+        if len(owners) == 1 and (owners[0], column) in text_columns:
+            found.append({"table": owners[0], "column": column, "value": token.text, "start": token.start,
+                          "end": token.end, "excludes": excludes})
+    return found
 
 
 def text_comparisons(sql: str, catalog) -> list:
-    """Every (table, column, value) where a text column is compared with a quoted value."""
+    """Every (table, column, value) where a text column is compared with a quoted value. This is the first
+    version's finder, kept unchanged because analysis/guessed_values.py counts the Phase 1 evidence with it."""
     tree = sqlglot.parse_one(sql, read="postgres")
     tables = {t.alias_or_name: t.name for t in tree.find_all(exp.Table) if t.name in catalog.tables}
     text_columns = {(name, c["name"]) for name, info in catalog.tables.items()
@@ -36,7 +121,7 @@ def text_comparisons(sql: str, catalog) -> list:
             continue
         if column.table:
             owners = [tables[column.table]] if column.table in tables else []
-        else:  # no alias on the column: it must belong to exactly one of the query's tables
+        else:
             owners = [t for t in set(tables.values()) if (t, column.name) in text_columns]
         if len(owners) != 1 or (owners[0], column.name) not in text_columns:
             continue
@@ -50,50 +135,87 @@ def _quote(text: str) -> str:
     return "'" + text.replace("'", "''") + "'"
 
 
-def check(sql: str, catalog, sandbox) -> dict:
-    """Returns {"ok", "sql" (possibly with case fixed), "repairs", "missing", "queries"}.
-    "queries" lists every lookup this guard ran on the engine, so the log shows them."""
+def _named_in(question: str, value: str) -> bool:
+    return len(value) >= 3 and re.search(r"(?<![A-Za-z0-9])" + re.escape(value.lower()) + r"(?![A-Za-z0-9])",
+                                         question.lower()) is not None
+
+
+def check(sql: str, catalog, sandbox, codebook: CodeBook = None, question: str = "") -> dict:
+    """Returns {"ok", "sql", "repairs", "absent", "missing", "queries"}.
+    repairs  values rewritten to a stored spelling or code
+    absent   values no row has, which the query keeps: the answer must say so
+    missing  values no row has, about which the model should be asked once (step 6)
+    queries  every lookup this guard ran on the engine, so the log shows them"""
     try:
-        comparisons = text_comparisons(sql, catalog)
+        found = comparisons(sql, catalog)
     except sqlglot.errors.SqlglotError as error:  # the engine accepted it, this parser did not: skip the guard
-        return {"ok": True, "sql": sql, "repairs": [], "missing": [], "queries": [], "skipped": str(error)[:120]}
-    repairs, missing, queries, fixed = [], [], [], sql
-    for table, column, value in comparisons:
+        return {"ok": True, "sql": sql, "repairs": [], "absent": [], "missing": [], "queries": [],
+                "skipped": str(error)[:120]}
+    repairs, absent, missing, queries, edits, decided = [], [], [], [], [], {}
+
+    def stored_values(table, column, value):
         lookup = f"SELECT DISTINCT {column} FROM {table} WHERE lower(trim({column})) = lower(trim({_quote(value)}))"
         queries.append(lookup)
-        found = sandbox.run(lookup)
-        stored = [row[0] for row in found.get("rows", [])] if found["ok"] else [value]
-        if value in stored:
-            continue
-        info = next(c for c in catalog.tables[table]["columns"] if c["name"] == column)
-        entry = {"table": table, "column": column, "value": value, "distinct": info["distinct"]}
-        same_word_elsewhere = any(other[2] == value and other[:2] != (table, column) for other in comparisons)
-        if len(stored) == 1 and not same_word_elsewhere:  # the same word in another case: safe to fix here
-            repairs.append({**entry, "stored": stored[0]})
-            fixed = fixed.replace(_quote(value), _quote(stored[0]))
-            continue
-        shown = None
-        if info["distinct"] <= MAX_VALUES_SHOWN:  # only ever shown to the user, see explain_to_user
-            listing = f"SELECT DISTINCT {column} FROM {table} WHERE {column} IS NOT NULL ORDER BY 1"
-            queries.append(listing)
-            shown = [row[0] for row in sandbox.run(listing).get("rows", [])]
-        missing.append({**entry, "stored_values": shown})
-    return {"ok": not missing, "sql": fixed, "repairs": repairs, "missing": missing, "queries": queries}
+        out = sandbox.run(lookup)
+        return [row[0] for row in out.get("rows", [])] if out["ok"] else [value]
+
+    def listing(table, column, distinct):
+        if distinct > MAX_VALUES_SHOWN:  # only ever shown to the user, see explain_absent
+            return None
+        query = f"SELECT DISTINCT {column} FROM {table} WHERE {column} IS NOT NULL ORDER BY 1"
+        queries.append(query)
+        return [row[0] for row in sandbox.run(query).get("rows", [])]
+
+    for c in found:
+        table, column, value = c["table"], c["column"], c["value"]
+        key = (table, column, value, c["excludes"])
+        if key not in decided:
+            distinct = next(x for x in catalog.tables[table]["columns"] if x["name"] == column)["distinct"]
+            entry = {"table": table, "column": column, "value": value, "distinct": distinct}
+            stored = stored_values(table, column, value)
+            code = codebook.member(table, column, value) if codebook and value not in stored else None
+            if value in stored:
+                decided[key] = None
+            elif len(stored) == 1:
+                decided[key] = stored[0]
+                repairs.append({**entry, "stored": stored[0], "how": "letter case"})
+            elif code is not None:
+                decided[key] = code if code != value else None
+                if code != value:
+                    repairs.append({**entry, "stored": code, "how": "code book"})
+                if code not in stored_values(table, column, code):
+                    absent.append({**entry, "value": code, "why": "a known code that no row has here",
+                                   "stored_values": listing(table, column, distinct)})
+            else:
+                decided[key] = None
+                why = ("it only excludes rows" if c["excludes"] else
+                       "the question names it" if _named_in(question, value) else None)
+                target = absent if why else missing
+                target.append({**entry, "why": why, "stored_values": listing(table, column, distinct)})
+        if decided[key] is not None:
+            edits.append((c["start"], c["end"], _quote(decided[key])))
+    fixed = sql
+    for start, end, text in sorted(edits, reverse=True):  # from the end, so earlier positions stay valid
+        fixed = fixed[:start] + text + fixed[end + 1:]
+    return {"ok": not missing, "sql": fixed, "repairs": repairs, "absent": absent, "missing": missing,
+            "queries": queries}
 
 
 def complaint(missing: list) -> str:
-    """What the model is told. Only its own values, the column names and the catalog's distinct counts."""
+    """What the model is told, once. Only its own values, the column names and the catalog's distinct counts."""
     lines = [f"{m['table']}.{m['column']} has no value '{m['value']}' (the column holds {m['distinct']:,} distinct values)"
              for m in missing]
-    return ("These text values are not in the data: " + "; ".join(lines) +
-            ". You cannot see the stored values. Use a value written the way this column would store it, "
-            "or use a different column.")
+    return ("These text values are not in the data: " + "; ".join(lines) + ". You cannot see the stored values. "
+            "If a value is your own guess at how something is stored, write it the way the question says it, or "
+            "use a different column. If the question really asks about that value, keep the query as it is: a "
+            "value with no rows is then the answer. Do not remove a condition to get past this check.")
 
 
-def explain_to_user(missing: list) -> str:
-    """What the user is told when the model could not fix it. The user may see their own data."""
+def explain_absent(absent: list) -> list:
+    """What the user is told when the query ran with a value no row has. The user may see their own data."""
     lines = []
-    for m in missing:
-        shown = (": " + ", ".join(map(str, m["stored_values"]))) if m.get("stored_values") else f" ({m['distinct']:,} distinct values)"
-        lines.append(f"'{m['value']}' is not a value of {m['table']}.{m['column']}. Stored values{shown}")
-    return "Cannot answer as asked. " + " ".join(line + "." for line in lines) + " Ask again using a stored value."
+    for m in absent:
+        shown = ("Stored values: " + ", ".join(map(str, m["stored_values"])) + "."
+                 if m.get("stored_values") else f"The column holds {m['distinct']:,} distinct values.")
+        lines.append(f"Note: no row has {m['table']}.{m['column']} = '{m['value']}'. {shown}")
+    return lines

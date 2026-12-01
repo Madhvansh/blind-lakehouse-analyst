@@ -1,0 +1,65 @@
+{
+ "about": "The code book: which plain words stand for which stored codes. LOCAL ONLY. It is read by the text-value guard on this machine and nothing in it is ever sent to the model (the privacy scan would report it: these are stored values). A vocabulary lists every member a column may hold, whether or not a row has it today, with the plain words a person would use for it. Reviewed by hand: an alias must point at exactly one member.",
+ "vocabularies": {
+  "yes_no": {
+   "Y": ["yes", "y", "true", "t", "1"],
+   "N": ["no", "n", "false", "f", "0"]
+  },
+  "gender": {
+   "M": ["male", "man", "men", "m"],
+   "F": ["female", "woman", "women", "f"]
+  },
+  "marital_status": {
+   "M": ["married"],
+   "S": ["single", "never married"],
+   "D": ["divorced"],
+   "W": ["widowed", "widow", "widower"],
+   "U": ["unknown"]
+  },
+  "education": {
+   "Primary": ["primary", "primary school", "elementary"],
+   "Secondary": ["secondary", "secondary school", "high school"],
+   "College": ["college", "some college", "partial college", "college educated"],
+   "2 yr Degree": ["2 yr degree", "2 yr", "2yr", "2 year degree", "two year degree", "two-year degree", "associate degree", "associates degree"],
+   "4 yr Degree": ["4 yr degree", "4 yr", "4yr", "4 year degree", "four year degree", "four-year degree", "bachelor", "bachelors", "bachelor degree", "bachelors degree"],
+   "Advanced Degree": ["advanced degree", "advanced", "graduate degree", "postgraduate", "masters", "masters degree"],
+   "Unknown": ["unknown"]
+  },
+  "credit_rating": {
+   "Good": ["good"],
+   "High Risk": ["high risk", "high-risk"],
+   "Low Risk": ["low risk", "low-risk"],
+   "Unknown": ["unknown"]
+  },
+  "buy_potential": {
+   "0-500": ["0-500", "0 to 500", "up to 500", "500 or less"],
+   "501-1000": ["501-1000", "501 to 1000"],
+   "1001-5000": ["1001-5000", "1001 to 5000"],
+   "5001-10000": ["5001-10000", "5001 to 10000"],
+   ">10000": [">10000", "> 10000", "over 10000", "above 10000", "more than 10000", "greater than 10000", "10000+", "10001+"],
+   "Unknown": ["unknown"]
+  },
+  "us_states": {
+   "AL": ["alabama"], "AK": ["alaska"], "AZ": ["arizona"], "AR": ["arkansas"], "CA": ["california"], "CO": ["colorado"],
+   "CT": ["connecticut"], "DE": ["delaware"], "DC": ["district of columbia", "washington dc", "washington d.c."], "FL": ["florida"],
+   "GA": ["georgia"], "HI": ["hawaii"], "ID": ["idaho"], "IL": ["illinois"], "IN": ["indiana"], "IA": ["iowa"], "KS": ["kansas"],
+   "KY": ["kentucky"], "LA": ["louisiana"], "ME": ["maine"], "MD": ["maryland"], "MA": ["massachusetts"], "MI": ["michigan"],
+   "MN": ["minnesota"], "MS": ["mississippi"], "MO": ["missouri"], "MT": ["montana"], "NE": ["nebraska"], "NV": ["nevada"],
+   "NH": ["new hampshire"], "NJ": ["new jersey"], "NM": ["new mexico"], "NY": ["new york"], "NC": ["north carolina"],
+   "ND": ["north dakota"], "OH": ["ohio"], "OK": ["oklahoma"], "OR": ["oregon"], "PA": ["pennsylvania"], "RI": ["rhode island"],
+   "SC": ["south carolina"], "SD": ["south dakota"], "TN": ["tennessee"], "TX": ["texas"], "UT": ["utah"], "VT": ["vermont"],
+   "VA": ["virginia"], "WA": ["washington"], "WV": ["west virginia"], "WI": ["wisconsin"], "WY": ["wyoming"]
+  }
+ },
+ "columns": {
+  "customer_demographics.cd_gender": "gender",
+  "customer_demographics.cd_marital_status": "marital_status",
+  "customer_demographics.cd_education_status": "education",
+  "customer_demographics.cd_credit_rating": "credit_rating",
+  "household_demographics.hd_buy_potential": "buy_potential"
+ },
+ "column_rules": [
+  {"name_ends_with": "_state", "vocabulary": "us_states", "why": "every *_state column holds two-letter state codes"},
+  {"every_stored_value_in": ["Y", "N"], "vocabulary": "yes_no", "why": "a text column that holds nothing but Y and N is a yes/no flag"}
+ ]
+}
