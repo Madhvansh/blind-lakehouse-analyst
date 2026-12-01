@@ -5,21 +5,34 @@ Written by `python -m analysis.report`. Every number comes from the run logs in 
 ## 1. The same command on one free key: Phase 1, after the rate-limit fix, final Phase 2 code
 
 ```
--- analysis/08_batches_side_by_side.sql over phase1, fix_rate_limit
+-- analysis/08_batches_side_by_side.sql over phase1, fix_rate_limit, phase2
 batch           questions  reached  wrong  needless_refusal  answered_unanswerable  failed  model_calls  tokens_in  tokens_out  run_seconds
 --------------  ---------  -------  -----  ----------------  ---------------------  ------  -----------  ---------  ----------  -----------
 fix_rate_limit  36         26       7      3                 0                      0       65           68772      25014       3276.0     
 phase1          36         19       3      0                 0                      14      52           42429      17231       1468.0     
+phase2          36         31       5      0                 0                      0       70           80688      24771       2819.0     
 ```
 
 ## 2. Where the time of those batches went
 
 ```
--- analysis/02_where_time_goes.sql over phase1, fix_rate_limit
-batch           runs  run_seconds  rate_limit_retries  seconds_waiting  seconds_in_model  seconds_in_engine  percent_waiting
---------------  ----  -----------  ------------------  ---------------  ----------------  -----------------  ---------------
-fix_rate_limit  36    3276.3       0                   0.0              114.9             1.3                0.0            
-phase1          36    1468.0       136                 1321.8           104.9             0.6                90.0           
+-- analysis/02_where_time_goes.sql over phase1, fix_rate_limit, phase2
+batch           runs  run_seconds  refusals_429  seconds_waiting_after_refusal  seconds_waiting_for_budget  seconds_in_model  seconds_in_engine  percent_waiting
+--------------  ----  -----------  ------------  -----------------------------  --------------------------  ----------------  -----------------  ---------------
+fix_rate_limit  36    3276.0       0             0.0                            3160.0                      115.0             1.3                96.0           
+phase1          36    1468.0       135           1320.0                         0.0                         105.0             0.6                90.0           
+phase2          36    2819.0       0             0.0                            2695.0                      121.0             2.9                96.0           
+```
+
+## 2b. Wall-clock time against the provider floor
+
+```
+-- analysis/12_wall_clock.sql over phase1, fix_rate_limit, phase2
+batch           model_calls  tokens  refusals_429  wall_minutes  provider_floor_minutes
+--------------  -----------  ------  ------------  ------------  ----------------------
+fix_rate_limit  65           93786   0             14.3          10.7                  
+phase1          52           59660   135           6.4           6.5                   
+phase2          70           105459  0             12.4          12.2                  
 ```
 
 ## 3. Bug 1, hypothesis 1 (killed): the retry ignores the provider's wait hint
@@ -99,13 +112,14 @@ plan_r3 q26  correct  answered: 'tn_customer_count = 274'
 ## 8. Versions compared, three runs of 36 questions each, same model on the paid route
 
 ```
--- analysis/10_versions_compared.sql over base_r1, base_r2, base_r3, plan_r1, plan_r2, plan_r3, guard_r1, guard_r2, guard_r3, values_shown_r1, values_shown_r2
+-- analysis/10_versions_compared.sql over base_r1, base_r2, base_r3, plan_r1, plan_r2, plan_r3, guard_r1, guard_r2, guard_r3, loop_r1, loop_r2, loop_r3, values_shown_r1, values_shown_r2, values_shown_r3
 version                      runs  reached  wrong  needless_refusal  failed  model_calls_per_question  input_tokens_per_question  output_tokens_per_question
 ---------------------------  ----  -------  -----  ----------------  ------  ------------------------  -------------------------  --------------------------
 1 phase 1 steps              108   82       23     3                 0       1.87                      2063.0                     732.0                     
 2 plan after lookup          108   84       24     0                 0       1.83                      2000.0                     590.0                     
 3 plus text-value guard      108   90       18     0                 0       1.92                      2161.0                     627.0                     
-5 values shown (experiment)  36    31       5      0                 0       1.92                      2325.0                     652.0                     
+4 free tool loop             108   64       20     18                6       4.35                      4533.0                     998.0                     
+5 values shown (experiment)  108   95       13     0                 0       1.89                      2276.0                     629.0                     
 ```
 
 ## 9. Question by question: what each change fixed and what it broke
@@ -144,29 +158,36 @@ official  should answer  30    20       10     0                 0
 ## 11. Tokens by step, Phase 1 and final
 
 ```
--- analysis/03_tokens_by_step.sql over phase1
-batch   step       calls  input_tokens  output_tokens  of_which_reasoning  avg_input  avg_output  avg_latency_ms
-------  ---------  -----  ------------  -------------  ------------------  ---------  ----------  --------------
-phase1  write_sql  17     21820         5531           3899                1284.0     325.0       2250.0        
-phase1  plan       35     20609         11700          9095                589.0      334.0       1906.0        
+-- analysis/03_tokens_by_step.sql over phase1, phase2
+batch   step         calls  input_tokens  output_tokens  of_which_reasoning  avg_input  avg_output  avg_latency_ms
+------  -----------  -----  ------------  -------------  ------------------  ---------  ----------  --------------
+phase1  write_sql    17     21820         5531           3899                1284.0     325.0       2250.0        
+phase1  plan         35     20609         11700          9095                589.0      334.0       1906.0        
+phase2  write_sql    34     58961         17305          11008               1734.0     509.0       2167.0        
+phase2  pick_tables  36     21727         7466           6441                604.0      207.0       1314.0        
 ```
 
 ## 12. What the model was sent, by origin, Phase 1 and final
 
 ```
--- analysis/04_what_was_sent.sql over phase1
-batch   origin   parts  characters  percent_of_all_sent  distinct_texts
-------  -------  -----  ----------  -------------------  --------------
-phase1  catalog  52     73522       62.2                 15            
-phase1  static   52     33942       28.7                 2             
-phase1  user     52     7708        6.5                  35            
-phase1  model    17     3008        2.5                  17            
+-- analysis/04_what_was_sent.sql over phase1, phase2
+batch   origin     parts  characters  percent_of_all_sent  distinct_texts
+------  ---------  -----  ----------  -------------------  --------------
+phase1  catalog    52     73522       62.2                 15            
+phase1  static     52     33942       28.7                 2             
+phase1  user       52     7708        6.5                  35            
+phase1  model      17     3008        2.5                  17            
+phase2  catalog    70     155427      68.0                 26            
+phase2  static     70     54756       24.0                 2             
+phase2  user       70     12723       5.6                  36            
+phase2  model      5      3926        1.7                  4             
+phase2  validator  5      1669        0.7                  4             
 ```
 
 ## 13. Privacy scan of every request the shipped agent sent
 
 ```
-python -m analysis.egress phase1 phase1_4keys fix_rate_limit base_r1 base_r2 base_r3 plan_r1 plan_r2 plan_r3 guard_r1 guard_r2 guard_r3
+python -m analysis.egress phase1 phase1_4keys fix_rate_limit phase2 base_r1 base_r2 base_r3 plan_r1 plan_r2 plan_r3 guard_r1 guard_r2 guard_r3
 CLEAN: no row or result value was sent
 ```
 

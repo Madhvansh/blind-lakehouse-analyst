@@ -23,6 +23,7 @@ SECTIONS = [
     ("1. The same command on one free key: Phase 1, after the rate-limit fix, final Phase 2 code",
      "sql", "08_batches_side_by_side.sql", FREE_KEY),
     ("2. Where the time of those batches went", "sql", "02_where_time_goes.sql", FREE_KEY),
+    ("2b. Wall-clock time against the provider floor", "sql", "12_wall_clock.sql", FREE_KEY),
     ("3. Bug 1, hypothesis 1 (killed): the retry ignores the provider's wait hint",
      "sql", "06_rate_limit_hint_was_obeyed.sql", ["phase1"]),
     ("4. Bug 1, hypothesis 3 (confirmed): parallel runs spend the refill a waiting run needs",

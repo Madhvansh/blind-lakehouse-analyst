@@ -9,6 +9,7 @@ Tables (one row per ...):
   sent_parts   labelled part of a request: step, origin (static/user/catalog/model/validator), chars, text
   tool_calls   tool call: step, tool, ok, latency_ms, sql, row_count, fingerprint, error
   gates        check: step, check, passed, complaint
+  budget_waits wait for room in the shared token budget before a request is sent: step, wait_ms
   retries      provider retry: step, status, attempt, wait_ms, at_ms (clock time when the wait began)
 """
 import argparse
@@ -38,6 +39,7 @@ SCHEMAS = {
               ("complaint", S)],
     "retries": [("batch", S), ("run", S), ("id", S), ("seq", I), ("at_ms", I), ("step", S), ("status", S),
                 ("attempt", I), ("wait_ms", I)],
+    "budget_waits": [("batch", S), ("run", S), ("id", S), ("seq", I), ("step", S), ("wait_ms", I)],
 }
 
 
@@ -87,6 +89,8 @@ def load(batches: list) -> SessionContext:
                 elif e["kind"] == "gate":
                     rows["gates"].append({**at, "check": e["check"], "passed": e["passed"],
                                           "complaint": e.get("complaint")})
+                elif e["kind"] == "budget_wait":
+                    rows["budget_waits"].append({**at, "wait_ms": e["wait_ms"]})
                 elif e["kind"] == "model_retry":
                     rows["retries"].append({**at, "at_ms": at_ms, "status": str(e["status"]), "attempt": e.get("attempt"),
                                             "wait_ms": e["wait_ms"]})
