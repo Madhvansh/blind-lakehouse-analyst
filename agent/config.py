@@ -1,8 +1,11 @@
 """Paths, limits, the outcome sentence and the model endpoints. Every other file imports from here."""
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LAKE = ROOT / "lake"                 # Parquet files, built by `python -m agent setup`
+# Parquet files, built by `python -m agent setup`. AGENT_LAKE=lake_twin points every part of the agent at
+# the renamed twin instead (an experiment, see evals/twin.py).
+LAKE = ROOT / os.environ.get("AGENT_LAKE", "lake")
 CATALOG = LAKE / "catalog.json"      # table names, column names, types and counts. No values.
 RUNS = ROOT / "runs"                 # one .jsonl log per run
 PROMPTS = Path(__file__).resolve().parent / "prompts"

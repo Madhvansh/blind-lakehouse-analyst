@@ -6,3 +6,4 @@ lake/
 .spend.json
 .pytest_cache/
 runs/demo_replay/
+lake_twin/

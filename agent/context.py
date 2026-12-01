@@ -22,8 +22,8 @@ NOTES = config.ROOT / "context" / "notes.json"
 CODEBOOK = config.ROOT / "context" / "codebook.json"   # plain words for stored codes: local only, never sent
 BUILT = config.LAKE / "context.json"
 LEGEND = ("How to read the column lines. 'a -> T.k' says column a points at key k of table T: join on exactly that "
-          "pair. Columns ending in _sk are internal keys for joining; when a question asks to show an ID, show the "
-          "_id column of the table the key points at. 'coded' says the column stores short codes or fixed "
+          "pair. Columns ending in {key} are internal keys for joining; when a question asks to show an ID, show the "
+          "{id} column of the table the key points at. 'coded' says the column stores short codes or fixed "
           "spellings. You do not need to know them: compare the column with = or IN and the plain words the "
           "question uses (a state by its full name, yes or no for a flag, a band such as 'more than 10000'), and "
           "the words are translated to the stored codes on our side after you answer. Never decline a question "
@@ -208,7 +208,7 @@ class Context:
 
     def notes_for(self, tables: list) -> list:
         """The reviewed notes that apply to this set of tables, plus what profiling says about their joins."""
-        chosen, out = set(tables), [LEGEND]
+        chosen, out = set(tables), [LEGEND.format(**self.data.get("suffixes", {"key": "_sk", "id": "_id"}))]
         for link in self.row_links:
             if link["table"] in chosen and link["parent"] in chosen:
                 pairs = " and ".join(f"{c} = {p}" for c, p in zip(link["column"], link["key"]))
