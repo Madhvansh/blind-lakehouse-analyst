@@ -68,7 +68,6 @@ class Budget:
     def __init__(self, per_minute: float):
         self.capacity = self.level = float(per_minute)
         self.stamp = time.monotonic()
-        self.blocked_until = 0.0
         self.lock = threading.Lock()
 
     def _refill(self) -> float:
@@ -80,30 +79,30 @@ class Budget:
     def reserve(self, need: float) -> float:
         """Take `need` tokens and return 0, or take nothing and return the seconds to wait."""
         with self.lock:
-            now = self._refill()
+            self._refill()
             need = min(need, self.capacity)
-            if now < self.blocked_until:
-                return self.blocked_until - now
             if self.level >= need:
                 self.level -= need
                 return 0.0
             return (need - self.level) * 60.0 / self.capacity
 
-    def learn(self, headers) -> None:
-        """After a reply: take the real limit from the provider, and never believe we have more than it reports."""
+    def learn(self, headers, unused: float = 0.0) -> None:
+        """After a reply: give back what the call reserved but did not use, take the real limit from the
+        provider, and never believe we have more than the provider reports."""
         with self.lock:
             self._refill()
+            self.level = min(self.capacity, self.level + max(0.0, unused))
             if headers.get("x-ratelimit-limit-tokens"):
                 self.capacity = float(headers["x-ratelimit-limit-tokens"])
             if headers.get("x-ratelimit-remaining-tokens"):
                 self.level = min(self.level, float(headers["x-ratelimit-remaining-tokens"]))
 
-    def refused(self, retry_after: float) -> None:
-        """After a 429: the bucket is empty for every thread until the provider's own retry time."""
+    def refused(self, retry_after: float, need: float) -> None:
+        """After a 429 the provider says when this request will fit. Set the shared level to match, so every
+        thread sees the same shortage and the refused request is not overtaken by a sibling."""
         with self.lock:
             self._refill()
-            self.level = 0.0
-            self.blocked_until = time.monotonic() + retry_after
+            self.level = min(self.level, max(0.0, min(need, self.capacity) - retry_after * self.capacity / 60.0))
 
 
 class LLM:
@@ -170,7 +169,8 @@ class LLM:
                 reply, status = None, type(error).__name__
             latency = round((time.perf_counter() - started) * 1000)
             if self._budgets is not None and reply is not None:
-                self._budgets[slot].learn(reply.headers)
+                used = (reply.json().get("usage") or {}).get("total_tokens", need) if status == 200 else need
+                self._budgets[slot].learn(reply.headers, unused=need - used)
             if status == 200:
                 data = reply.json()
                 usage = data.get("usage") or {}
@@ -192,7 +192,7 @@ class LLM:
             retry_after = float(reply.headers.get("retry-after", 0) or 0) if reply is not None else 0.0
             if status == 429 and self._budgets is not None:
                 # Tell every thread on this key, not only this one. The waiting itself happens in _admit.
-                self._budgets[slot].refused(retry_after or 5.0)
+                self._budgets[slot].refused(retry_after or 5.0, need)
                 wait = 0.0
             else:  # other errors: back off with jitter so parallel runs do not retry together
                 wait = retry_after + random.random() if retry_after else random.uniform(0.5, min(30.0, 2.0 ** attempt))

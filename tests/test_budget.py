@@ -26,11 +26,18 @@ def test_parallel_threads_cannot_spend_the_same_tokens():
     assert sum(granted) == 4  # 400 tokens, 100 each: exactly four are let through, never five
 
 
-def test_a_refusal_stops_every_thread_until_the_provider_says():
+def test_a_refusal_makes_every_thread_wait_as_long_as_the_provider_says():
     budget = Budget(6000)
-    budget.refused(12.5)
-    wait = budget.reserve(10)
+    budget.refused(retry_after=12.5, need=3000)  # the provider: "these 3000 tokens will fit in 12.5 seconds"
+    wait = budget.reserve(3000)
     assert 12 < wait <= 12.5
+
+
+def test_unused_tokens_are_given_back():
+    budget = Budget(6000)
+    assert budget.reserve(3000) == 0.0
+    budget.learn({}, unused=1000)  # the call reserved 3000 and used 2000
+    assert budget.reserve(4000) == 0.0
 
 
 def test_never_believes_more_than_the_provider_reports():

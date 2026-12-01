@@ -36,6 +36,8 @@ def main():
     parser.add_argument("--model", default=None)
     parser.add_argument("--mode", default="steps", choices=["steps", "loop"])
     parser.add_argument("--workers", type=int, default=4)
+    parser.add_argument("--show-values", action="store_true",
+                        help="EXPERIMENT, not the shipped agent: also send the model the values of small text columns")
     args = parser.parse_args()
 
     if args.mode == "loop":
@@ -46,6 +48,9 @@ def main():
     reference = json.loads((HERE / "reference.json").read_text(encoding="utf-8"))
     questions = load_questions(set(filter(None, args.ids.split(","))))
     llm, catalog, local = LLM(args.provider, args.model), Catalog(), threading.local()
+    if args.show_values:
+        from .experiments import ValuesShown
+        catalog = ValuesShown()
 
     def one(q: dict) -> dict:
         if not hasattr(local, "sandbox"):
