@@ -1,0 +1,3 @@
+{"id": "s02", "set": "official", "category": "official", "expect": "answer", "outcome": "answered", "verdict": "correct", "total_ms": 4826, "model_calls": 2, "input_tokens": 3333, "output_tokens": 1544, "failed_checks": 0, "log": "20261202-011207-622-s02.jsonl"}
+{"id": "s06", "set": "official", "category": "official", "expect": "answer", "outcome": "answered", "verdict": "correct", "total_ms": 5312, "model_calls": 2, "input_tokens": 4790, "output_tokens": 1667, "failed_checks": 0, "log": "20261202-011207-627-s06.jsonl"}
+{"id": "s32", "set": "fresh", "category": "dates", "expect": "answer", "outcome": "answered", "verdict": "wrong", "total_ms": 2783, "model_calls": 2, "input_tokens": 3178, "output_tokens": 585, "failed_checks": 0, "log": "20261202-011207-624-s32.jsonl"}

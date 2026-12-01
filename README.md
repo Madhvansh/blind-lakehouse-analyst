@@ -10,13 +10,18 @@ improve it from its logs".
 > read-only SQL query that produced it, or say the lakehouse cannot answer it, while the model is sent only
 > the catalog (table names, column names, types and counts) and never a row or a query result.
 
-Each part of that sentence has its own check:
+The second round of Phase 2 changed one clause of that sentence, on evidence from the logs: the model may
+also be sent a **context layer** (reviewed sentences on what tables and columns mean), and it may never be
+sent a stored value, which the build now enforces. Both sentences are in `agent/config.py`. The agent of
+the first sentence still runs: `python -m evals.run --context off`.
+
+Each part of the sentence has its own check:
 
 | Claim | How to check it |
 |---|---|
 | The answer came from the query shown | `python -m agent verify <log>` re-runs the logged SQL on the local data and compares a fingerprint of the result |
-| The answer is correct | `python -m evals.run --name mine` scores 36 questions against reference answers committed before the agent first ran. 10 references are official TPC-DS queries. All are computed by DuckDB, a different engine from the agent's |
-| No row or result reached the model | `python -m analysis.egress <batch>` reads every request body saved in the logs and looks for data values |
+| The answer is correct | `python -m evals.run --name mine` scores questions against reference answers committed before the agent first ran on them. Three sets: the first 36, 40 more (`--set set2`), and 30 sealed ones (`--set sealed`). All were written by assistant sessions that could not see the agent, and all are computed by DuckDB, a different engine from the agent's |
+| No row, stored value or result reached the model | `python -m analysis.egress <batch>` reads every request body saved in the logs and looks for data values. `python -m agent setup` refuses to build a context layer that contains one |
 
 ## Run it in three commands
 
@@ -28,27 +33,29 @@ python -m agent setup
 python -m agent demo
 ```
 
-`setup` builds the lakehouse: 24 tables, 1.2 million rows, about 8 seconds. It downloads DuckDB's TPC-DS
+`setup` builds the lakehouse (24 tables, 1.2 million rows) and then the context layer: it profiles the
+data, runs the check of every reviewed sentence, and prints what it found. It downloads DuckDB's TPC-DS
 generator extension the first time. `demo` needs no API key. It replays a recorded run, with the model's
 replies taken from the recording and the SQL and checks run for real, prints the whole log, and checks that
-the logged query still gives the logged result.
+the logged query still gives the logged result. The recorded question is the one the main bug was about:
+sale lines at stores in California, where there is no store.
 
 To ask your own question, put a free Groq key in `.env` (copy `.env.example`), then:
 
 ```
-python -m agent ask "How many customers currently live in Tennessee?"
+python -m agent ask "How many different products have we ever sold in our stores?"
 ```
 
 ## What happens in a run
 
 | Step | Who | What |
 |---|---|---|
-| 1 pick tables | model | Reads the question and the 24 table names. Picks tables, or says the lakehouse cannot answer |
-| 2 look up | code | Fetches those tables' column names, types and counts from the catalog |
-| 3 plan + SQL | model | With those columns in view, states a plan and writes one SELECT |
-| 4 check | code | The engine plans the query in read-only mode. Then the text-value guard checks that every text value in the query exists in the data. A failure goes back to step 3 as a complaint, at most twice |
+| 1 pick tables | model | Reads the question and the 24 tables, each with one sentence on what a row of it is. Picks tables, or says the lakehouse cannot answer |
+| 2 look up | code | Fetches those tables' columns from the context layer: type, share of empty values, where each column points, what it means, and the notes that apply to this set of tables |
+| 3 plan + SQL | model | States a plan and writes one SELECT. If it names a table it was not given, that table is looked up and it is asked once more |
+| 4 check | code | The engine plans the query in read-only mode. Then the guard looks up every text value of the query in the data and translates plain words to stored codes with a local code book. A failure goes back to step 3 as a complaint, at most twice |
 | 5 run | code | Runs the query in a separate process (20 second limit), then runs it again and compares |
-| 6 answer | code | Formats the result. No model call: the model never sees a row or a result |
+| 6 answer | code | Formats the result and adds notes for the user: a value no row has, rows left out by an empty join key, rows multiplied by a join, records counted as things. No model call |
 
 Every run writes one file, `runs/<batch>/<run id>.jsonl`, one JSON object per line: the input, the plan,
 every model call with exactly what was sent and what came back, every tool call with its input and output,
@@ -57,77 +64,96 @@ every check, the final output, and the time and tokens. `python -m agent show <l
 ## Results
 
 `python -m analysis.report` recomputes every number below from the logs (saved SQL in `analysis/`, run by
-DataFusion) and writes `RESULTS.md`.
+DataFusion) and writes `RESULTS.md`. Runs that reached the outcome, three runs per version, same model
+(gpt-oss-120b hosted by Groq):
 
-The same command, `python -m evals.run`, on one free Groq key with 4 parallel runs:
-
-| Version | Reached the outcome | Wrong or needless refusal | Failed | Provider refusals (HTTP 429) |
+| Questions | Phase 1 | Phase 2, first round | Phase 2, shipped | Shipped, context layer off |
 |---|---|---|---|---|
-| Phase 1 (tag `phase1`) | 19 of 36 | 3 | 14 | 135 |
-| After the rate-limit fix (tag `fix-rate-limit`) | 26 of 36 | 10 | 0 | 0 |
-| Final (tag `final`) | 30 of 36 | 6 | 0 | 0 |
+| The first 36 | 82 of 108 | 93 of 108 | 94 of 108 | not run |
+| 40 more, used to develop the second round | 71 of 120 | 80 of 120 | 101 of 120 | 84 of 120 |
+| 30 sealed, run only after the code was tagged | 51 of 90 | 57 of 90 | 72 of 90 | 63 of 90 |
 
-One run is not enough to judge a change: the same question at temperature 0 was wrong in one batch and
-right in the next. So each version was also run three times on a paid route to the same Groq-hosted model
-(108 runs per version; the three runs are listed so the spread is visible):
+The first set stopped separating versions: of the first round's 15 misses on it, 6 were right numbers under
+a label the agent had invented and 6 were questions that read two ways (`analysis/failure_labels.csv`).
+That is why the other two sets were written. The second set was developed against, so its number flatters
+the shipped agent; the sealed set does not.
 
-| Version | Reached, three runs | Total | Model calls per question | Input tokens per question |
-|---|---|---|---|---|
-| Phase 1 steps | 27, 27, 28 | 82 of 108 | 1.87 | 2,063 |
-| Bug 2 fixed: plan after the column lookup | 28, 26, 30 | 84 of 108 | 1.83 | 2,000 |
-| Feature added: text-value guard (shipped) | 30, 32, 31 | 93 of 108 | 1.91 | 2,205 |
-| For comparison: one model picking tools in a free loop, no guard | 17, 25, 22 | 64 of 108 | 4.35 | 4,533 |
-| Experiment: stored values shown to the model (breaks the outcome sentence) | 31, 32, 32 | 95 of 108 | 1.89 | 2,276 |
-| Shipped agent on the smaller gpt-oss-20b | 26, 23, 25 | 74 of 108 | 1.85 | 2,069 |
+What the context layer costs: on the second set the shipped agent sends 3,603 input tokens per question
+against 3,311 with the layer off (9% more) and makes 1.93 model calls against 2.22 (13% fewer); on the sealed
+set 3,474 against 2,835 tokens and 1.98 against 2.06 calls. Part of the extra text is paid for by fewer retries.
 
-The loop has no guard and is told the row count of each query it tries, so its fair comparison is the row
-above the guard: 64 against 84.
+**Does the model lean on having read this benchmark?** `evals/twin.py` renames all 24 tables and 425
+columns and keeps the rows, the questions and the reference answers. Same code, 40 questions, three runs:
 
-Shipped agent by kind of question, three runs: 18 of 18 correct refusals, 53 of 60 on questions written for
-this project, 22 of 30 on official TPC-DS queries. The official queries are public and the model partly
-recalls them, which is why the two kinds are reported apart.
+| | The benchmark's names | Renamed twin |
+|---|---|---|
+| Catalog only | 84 of 120 | 64 of 120 |
+| With the context layer | 101 of 120 | 98 of 120 |
 
-The scorer is strict on purpose. Of the 15 misses of the shipped agent, 4 have the right numbers under
-another label (q20 calls the empty category "No Category"; q30 once wrote "Store" for "store") and 3 come from
-an ambiguous question in the set (q28, "by return date"). They are counted as misses; the scorer was not
-loosened after seeing answers.
+With names it has never read, the catalog-only agent loses 20 of its 84 runs; with the context layer it loses
+3 of 101. On the 14 official TPC-DS queries among the 40 the catalog-only agent falls from 25 to 16 of 42.
+
+Measured and not shipped: a vote over three answers compared by result fingerprint (33.7 to 35 of 40 for
+three times the model calls), one model picking tools in a free loop (64 of 108 against 84), stored values
+shown to the model (95 of 108 against 93, at the cost of the rule), the smaller gpt-oss-20b (74 of 108).
 
 ## Phase 2: what the logs showed
 
-Bug 1, a crash. 14 of 36 Phase 1 runs failed, each on the sixth refusal of one model call. The first
-hypothesis, that the retry did not wait as long as the provider asked, was killed by the logs
-(`analysis/06`). The cause (`analysis/07`, and line by line for one run in `analysis/15`): in 94 of 135
-waits another parallel run was let in during the wait and spent the refilled tokens. The control run, the
-same Phase 1 code with one worker, was refused 79 times and failed 0 of 36. Fix: one shared token budget per key (`Budget` in
-`agent/llm.py`); a request reserves its tokens before it is sent.
+### Second round (the 40 new questions)
 
-Bug 2, a retrieval that used what it had not retrieved. Phase 1 wrote the plan before any column was looked
-up. Across the two Phase 1 batches, 30 of 59 plans named real columns they had never been sent, recited from
-the public benchmark, and 59 names did not exist. The query writer followed those plans: a store's manager
-where the item's was meant, rows counted where receipts were asked for. Fix: the plan is made after the
-lookup, in the same step as the SQL. It fixed those questions and broke two date questions, because the
-recited plan had been naming the right column; the total barely moved (82 to 84).
+**The bug: a guard I built turned a right query into a wrong answer.** "How many sale lines at our stores in
+California?" was answered 275,460. The right answer is 0: the only store is in Tennessee. The log
+(`python -m analysis.round2 trail set2_final_r1 s35`) shows the model's first query was right
+(`s_state = 'CA'`), the text-value guard rejected `'CA'` as "not in the data, use a different column", and
+the model then removed the condition. The guard took every value that is not in the data for a spelling
+mistake. Now a value is looked up, matched by letter case, translated by a reviewed code book, or let
+through when the question itself names it; only a value that looks like the model's own guess is asked
+about, once; and a query that runs with a value no row has says so in the answer (`agent/literals.py`).
 
-The feature the logs argued for, a guard the data needs. The model cannot see stored values, so it guesses
-them: `'Married'` where the data stores `'M'`, `'Q4'` where it stores `'2000Q4'`. The engine reports no
-error; the answer is an empty result that looks like a result. Across the two Phase 1 batches, 5 of 42
-answered runs did this and 4 were wrong; after bug 2 was fixed it was 11 of 90, with 9 wrong. The guard
-(`agent/literals.py`) checks each text value against the data locally. A difference in letter case it fixes
-itself. Otherwise it tells the model only that its own value is absent, and if the model cannot fix it, it
-shows the stored values to the user, never to the model.
+**A second fault of the same kind: the privacy cleaner hid the engine's own words.** The engine said
+`Invalid function 'date_diff'. Did you mean 'date_bin'?`. The model was sent `Did you mean '<hidden>'?`, so
+it sent the same function again and the run failed after three tries. An error from planning a query has
+read no data and cannot quote a cell: it now goes through whole, with the engine's own list of similar
+functions. Errors from running a query are still cleaned.
 
-A review of the finished code found two faults, both fixed before the final batches: the guard's first
-repair rules could silently turn "Separated" into the stored `S` (single), and the error cleaner kept any
-quoted text that was a substring of the query.
+**The feature the logs argued for: a context layer.** The other misses were about meaning: 1,800 item
+records counted as 900 products, a return matched to its sale by order number alone so that rows multiplied,
+a spend band the model could not spell. The catalog has names and counts, and in Phase 1 the model filled
+the rest from memory of the public benchmark.
+- `agent/profile.py` finds row keys, relationships and history tables from the data. Graded against the
+  benchmark kit's own list: 102 of 102 declared relationships, 5 more that are real and undeclared, 22 of
+  24 row keys (a reviewed entry corrects the two).
+- `context/notes.json` holds reviewed sentences on what tables and columns mean. 29 carry a query that
+  setup runs; a sentence that is false on the data is left out. Two of mine were: the weekend flag is set
+  on Friday and Saturday, and on 450 calendar days the quarter column lags the month by a day.
+- `context/codebook.json` turns the user's word into the stored code inside the guard. It never leaves
+  the machine.
+- `agent/checks.py` tells the user what the query did to rows. The two "check this" notes sat on 15 answers
+  of the earlier versions; all 15 were wrong.
+
+**A fault in my own tooling.** Two batches started in one folder rewrote the spend ledger in the same
+instant and every later run died (`runs/ledger_fault_r1..r3`). The lock was a thread lock; these were two
+processes. Each process now writes a ledger file of its own. A first fix failed its own test.
+
+### First round (the first 36 questions)
+
+A crash: 14 of 36 Phase 1 runs failed on one free key because parallel runs spent each other's rate-limit
+refill (94 of 135 waits). Fix: one shared token budget (`Budget` in `agent/llm.py`). A retrieval fault: the
+plan was written before any column was looked up, and 30 of 59 plans named columns recited from the public
+benchmark. Fix: plan after the lookup. And the first text-value guard, whose defect is the bug above.
 
 Each change is a git tag with its batches in `runs/`: `phase1`, `fix-rate-limit`, `fix-plan-order`,
-`feature-text-value-guard`, `phase2`, `final`.
+`feature-text-value-guard`, `phase2`, `final`, then `fix-blinded-errors`, `fix-guard-absent`,
+`feature-context-layer`, `round2` and `round2-shipped`. The three-run numbers of the shipped agent on the
+first two sets were measured at `round2`; `round2-shipped` differs from it in the wording of the notes to
+the user and in the spend ledger, and in nothing that is sent to the model. The sealed set and the twin
+were run at `round2-shipped`.
 
 ### Code versions quoted in the logs
 
-Every run records the commit it ran on (`code` in its first line). Before publishing, the history was
-rewritten once to mask the provider's account ids in old log lines. Dates and content are otherwise
-unchanged, but five commit ids changed, so the ids in the logs map to today's history like this:
+Every run records the commit it ran on (`code` in its first line). Before the first publication the history
+was rewritten once to mask the provider's account ids in old log lines, so five commit ids of the first
+round changed:
 
 | In the logs | Now | Tag |
 |---|---|---|
@@ -144,54 +170,61 @@ run for the wrong reason (the stamp counted the run's own log file; fixed in `fi
 
 ## Privacy
 
-- The model is sent: the prompt files in `agent/prompts`, the question as typed, catalog text, its own earlier
-  output, and complaints written by code. `analysis/04` breaks the sent text down by origin.
+- The model is sent: the prompt files in `agent/prompts`, the question as typed, catalog text, context-layer
+  text, its own earlier output, and complaints written by code. `analysis/04` breaks the sent text down by
+  origin.
 - The logs keep everything, including SQL and results. With real data they would stay on the machine that
   holds the data. They are committed here because the data is a public synthetic benchmark and a reviewer
-  should be able to read them. Provider organization ids were masked, in every commit.
-- Never sent: rows, results, stored values, raw engine errors. In one Phase 1 run the engine quoted a store
-  manager's name in an error; the log has it, the model was sent `'<hidden>'`.
-- `python -m analysis.egress` finds nothing in any request of the shipped agent and does find the leaks in the
-  batch that sends values on purpose (`RESULTS.md`, sections 13 and 14). `tests/test_privacy.py` plants leaks
-  to prove the scan sees them.
-- Limits: the question itself goes to the model. The paid route saw the same requests as Groq. The guard
-  tells the model whether its own guess exists, at most twice per question. The scan matches exact values of
-  3 characters or more.
+  should be able to read them.
+- Never sent: rows, results, stored values, errors from running a query.
+- Two checks. `python -m analysis.egress` finds nothing in any request of the shipped agent and does find
+  the leaks in the batch that sends values on purpose (`RESULTS.md`, sections 13, 14 and 25). And setup
+  refuses a context layer in which a sentence contains a stored value; it refused five of mine ("business",
+  "personal", "second", "tables" and "country" are stored values here).
+- Limits: the question itself goes to the model. The scan matches exact values of 3 characters or more. The
+  guard tells the model that a value it wrote is absent, once per question.
 
 ## Tests
 
-`python -m pytest` runs 25 tests: the scorer is checked by changing every reference answer by one cent, a row,
-a column and the order; the token budget by eight threads asking at once; the guard and the privacy boundary
-against the real data.
+`python -m pytest` runs 44 tests. The scorer is checked by changing every reference answer by one cent, a
+row, a column and the order. The token budget by eight threads asking at once, the spend ledger by four
+processes writing at once. The guard and the privacy boundary against the real data, with planted leaks.
+The context layer by planting a false sentence, which setup must drop, and a sentence with a stored value,
+which setup must refuse.
 
 ## Repository map
 
 ```
-agent/workflow.py    the six steps (start here)
-agent/llm.py         the one place a model is called; the shared token budget
+agent/workflow.py    the steps (start here)
+agent/llm.py         the one place a model is called; the shared token budget; the spend ledger
 agent/engine.py      read-only SQL in a separate process, result fingerprint
-agent/literals.py    the text-value guard
+agent/literals.py    the text-value guard and the code book
+agent/context.py     builds and serves the context layer
+agent/profile.py     finds keys, relationships and history tables from the data
+agent/checks.py      what a query did to rows, told to the user
+agent/privacy.py     which words are stored values
 agent/lake.py        builds the data and the catalog
 agent/runlog.py      the run log and its text view
 agent/loop.py        the free tool-picking loop, kept only for the comparison
-evals/               36 questions, reference answers, scorer, batch runner
-analysis/            SQL over the logs, privacy scan, RESULTS.md generator
+context/             reviewed sentences, the local code book, the kit's declared keys (for grading)
+evals/               three question sets, reference answers, scorer, batch runner, the renamed twin
+analysis/            SQL over the logs, privacy scan, RESULTS.md generator, the misses I named
 runs/                the logs of every batch quoted above
 ```
 
 ## What is not built
 
-- Column descriptions. The remaining wrong answers on official queries are misreadings no guard catches.
-  A described catalog is the next step.
-- Speed on a free key is set by the provider. The final batch used 107,293 tokens; at 8,000 a minute that
-  needs about 12.4 minutes whatever the code does, and it took 12.6. Runs now wait in an orderly queue
-  instead of failing, but they still wait. Only smaller requests would change that.
-- The provider's automatic prompt cache gave no cache hits in a direct test, so nothing relies on it.
-- I could not run on the e6data engine. As a weaker check, `python -m analysis.e6_dialect` converts the
-  agent's queries with e6data's public sqlglot fork: 89 of 89 answered queries of the final batches convert.
+- Two questions that end "by return date" or "by sale date" are answered per date in every run. A prompt
+  rule did not change that, so the rule was removed and they are counted as misses.
+- A helpful sentence can mislead: "current price" first made the model keep only current records. It was
+  reworded on the development set, which is what the sealed set is there to check.
+- A person still has to review what profiling finds: with one warehouse in this snapshot two columns
+  already identify an inventory row, and the declared key has three.
+- Free keys have a daily token cap as well as the per-minute one. The shared budget handles the minute.
+- I could not run on the e6data engine.
 
 ## Coding assistant
 
-I used Claude Code for most of the code and for running the experiments, a separate assistant session, which
-never saw the agent, to write the questions and reference SQL, and another to review the finished work. What
-it got wrong is listed in the design document.
+I used Claude Code for most of the code and for running the experiments, separate assistant sessions, which
+never saw the agent, to write the questions and reference SQL, and a second assistant to audit the result.
+What it got wrong is listed in the design document.

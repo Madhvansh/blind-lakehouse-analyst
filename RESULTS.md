@@ -10,6 +10,9 @@ total store revenue from the sales table alone:      526778604.61
 the same total after a join to the calendar table:   514226319.12
 sales rows with no date, lost by that join:          12,926
 rows where marital status = 'Married': 0   where it = 'M': 38,416   (no error either way)
+item: 1,800 rows are records of 900 products (earlier records are kept)
+calendar days whose quarter column differs from the quarter of their month: 450 (450 of them are the 1st of April, July or October)
+the calendar's weekend flag is set on: Friday, Saturday
 ```
 
 ## 1. Free-tier batches of 36 questions. phase1 = one key, 4 workers. phase1_4keys = four keys, 2 workers. phase1_one_worker = the control: Phase 1 code, one key, 1 worker. fix_rate_limit and final = one key, 4 workers
@@ -255,7 +258,7 @@ phase1  model      17     3008        2.5                  17
 ```
 python -m analysis.egress phase1 phase1_4keys phase1_one_worker fix_rate_limit final base_r1 base_r2 base_r3 plan_r1 plan_r2 plan_r3 final_r1 final_r2 final_r3
 925 model requests scanned
-CLEAN: no row or result value was sent
+CLEAN: no row, stored value or result value was sent
 ```
 
 ## 14. The scan on the experiment that sends stored values on purpose (it must find them)
@@ -264,4 +267,208 @@ CLEAN: no row or result value was sent
 python -m analysis.egress values_shown_r1
 69 model requests scanned
 852 findings: {'lakehouse text value': 807, "cell of this run's result": 19, 'number in catalog text that is not a catalog count': 26}
+```
+
+## 15. Second question set, 40 questions written without sight of the agent: every version
+
+```
+-- analysis/20_set2_versions.sql over set2_phase1_r1, set2_phase1_r2, set2_phase1_r3, set2_final_r1, set2_final_r2, set2_final_r3, set2_errfix_r1, set2_guardfix_r1, set2_context_r1, set2_round2_r1, set2_round2_r2, set2_round2_r3, set2_ctxoff_r1, set2_ctxoff_r2, set2_ctxoff_r3
+version                                        batches  runs  reached  wrong  needless_refusal  failed  model_calls_per_question  input_tokens_per_question  output_tokens_per_question
+---------------------------------------------  -------  ----  -------  -----  ----------------  ------  ------------------------  -------------------------  --------------------------
+1 phase 1                                      3        120   71       34     7                 8       2.04                      2748.0                     1255.0                    
+2 round 1 final                                3        120   80       28     2                 10      2.32                      3500.0                     1242.0                    
+3 + engine errors reach the model              1        40    25       12     1                 2       2.25                      3326.0                     1150.0                    
+4 + guard keeps a value no row has             1        40    28       11     0                 1       2.17                      3158.0                     1128.0                    
+5 + context layer, first version               1        40    31       7      2                 0       1.95                      3358.0                     1044.0                    
+6 round 2, tuned on this set (shipped)         3        120   101      17     2                 0       1.93                      3603.0                     1096.0                    
+7 the shipped code with the context layer off  3        120   84       32     1                 3       2.22                      3311.0                     1174.0                    
+```
+
+## 16. Second question set, question by question
+
+```
+-- analysis/21_set2_question_by_question.sql over set2_phase1_r1, set2_phase1_r2, set2_phase1_r3, set2_final_r1, set2_final_r2, set2_final_r3, set2_round2_r1, set2_round2_r2, set2_round2_r3, set2_ctxoff_r1, set2_ctxoff_r2, set2_ctxoff_r3
+id   category           phase1_of_3  round1_of_3  round2_of_3  context_off_of_3
+---  -----------------  -----------  -----------  -----------  ----------------
+s01  official           3            2            2            3               
+s02  official           0            3            2            0               
+s03  official           3            3            2            3               
+s04  official           2            2            3            3               
+s05  official           0            0            3            0               
+s06  official           3            3            2            2               
+s07  official           0            3            3            1               
+s08  official           0            0            2            3               
+s09  official           0            0            0            0               
+s10  official           3            1            3            1               
+s11  official           0            0            2            3               
+s12  official           3            3            2            3               
+s14  official           0            0            0            0               
+s17  grain              2            0            3            0               
+s18  history_dimension  0            0            3            0               
+s19  history_dimension  0            3            3            3               
+s20  history_dimension  0            2            3            3               
+s21  returns            1            1            1            0               
+s22  returns            0            0            2            0               
+s24  cross_channel      0            3            3            3               
+s27  missing_keys       3            3            3            2               
+s29  coded_value        0            0            3            0               
+s30  coded_value        0            3            3            3               
+s32  dates              0            0            0            0               
+s35  absent_value       3            0            3            3               
+```
+
+## 17. The misses I read and named (analysis/failure_labels.csv)
+
+```
+set 1: round 1 final agent (final_r1 to r3): 15 misses read
+   6  right numbers under a label the agent invented  (q20 q20 q20 q02 q02 q30)
+   3  'by return date' read as a request for one row per date  (q28 q28 q28)
+   3  question can be read two ways  (q09 q09 q09)
+   1  quarter taken from month numbers not from the calendar's own quarter  (q02)
+   1  the address on the sale used where the customer's current address was asked  (q03)
+   1  a stored code or band the model could not spell  (q06)
+set 2: round 1 final agent (set2_final_r1): 13 misses read
+   3  a table that keeps earlier records read as one row per thing  (s18 s09 s17)
+   2  my guard rejected a value that was right  (s35 s10)
+   2  my error cleaner hid the engine's words from the model  (s08 s11)
+   2  a stored code or band the model could not spell  (s05 s29)
+   2  empty values counted or compared as if they were values  (s01 s14)
+   1  rows multiplied by a join that identifies a row of neither table  (s22)
+   1  'by return date' read as a request for one row per date  (s32)
+```
+
+## 18. The bug, one run line by line: my guard turned a right query into a wrong answer
+
+```
+runs/set2_final_r1/20261202-003513-647-s35.jsonl   verdict: wrong
+line  1 question     How many store sales line items were rung up at our stores located in California?
+line  6 plan         Join store_sales to store on ss_store_sk = s_store_sk, filter stores where s_state='CA', and count the matching rows as line items
+line  7 query        SELECT COUNT(*) AS ca_line_item_count FROM store_sales ss JOIN store s ON ss.ss_store_sk = s.s_store_sk WHERE s.s_state = 'CA'
+line 10 check FAILED text_values_exist_in_data: These text values are not in the data: store.s_state has no value 'CA' (the column holds 1 distinct values). You cannot see the stored values. Use a value written the way this column would store it, or use a different column.
+line 12 plan         Join store_sales to store on ss_store_sk = s_store_sk and count all rows, since the single store row must be the California location; no explicit state filter is possible with the given data
+line 13 query        SELECT COUNT(*) AS ca_line_item_count FROM store_sales ss JOIN store s ON ss.ss_store_sk = s.s_store_sk
+line 20 final        answered: ca_line_item_count = 275460
+```
+
+## 18b. The same question after the fix
+
+```
+runs/set2_round2_r1/20261202-011506-711-s35.jsonl   verdict: correct
+line  1 question     How many store sales line items were rung up at our stores located in California?
+line  6 plan         Join store_sales to store on ss_store_sk = s_store_sk, filter stores where s_state='California', and count the resulting rows as line_item_count
+line  7 query        SELECT COUNT(*) AS line_item_count FROM store_sales ss JOIN store s ON ss.ss_store_sk = s.s_store_sk WHERE s.s_state = 'California'
+line 15 final        answered: line_item_count = 0
+Note: 'California' was read as the stored value 'CA' (store.s_state).
+Note: no row has store.s_state = 'CA'. Stored values: TN.
+Left out: about 13,010 rows of store_sales (4.5%) have no ss_store_sk; they match nothing in store and are not in this answer.
+```
+
+## 19. A second fault: what the engine said and what the model was sent, before and after the fix
+
+```
+set2_final_r1 s05 line 24  engine said: Error during planning: Invalid function 'regexp_extract'. Did you mean 'regexp_match'?
+set2_final_r1 s05 line 25  model was sent: Error during planning: Invalid function 'regexp_extract'. Did you mean '<hidden>'?
+set2_final_r1 s08 line 8  engine said: Error during planning: Invalid function 'date_diff'. Did you mean 'date_bin'?
+set2_final_r1 s08 line 9  model was sent: Error during planning: Invalid function 'date_diff'. Did you mean '<hidden>'?
+set2_final_r1 s08 line 17  engine said: Error during planning: Invalid function 'datediff'. Did you mean 'date_bin'?
+set2_final_r1 s08 line 18  model was sent: Error during planning: Invalid function 'datediff'. Did you mean '<hidden>'?
+set2_final_r1 s08 line 23  engine said: Error during planning: Invalid function 'date_diff'. Did you mean 'date_bin'?
+set2_final_r1 s08 line 24  model was sent: Error during planning: Invalid function 'date_diff'. Did you mean '<hidden>'?
+set2_final_r1 s11 line 16  engine said: Error during planning: Invalid function 'datediff'. Did you mean 'date_bin'?
+set2_final_r1 s11 line 17  model was sent: Error during planning: Invalid function '<hidden>'. Did you mean '<hidden>'?
+set2_final_r1 s11 line 30  engine said: Error during planning: Invalid function 'date_diff'. Did you mean 'date_bin'?
+set2_final_r1 s11 line 31  model was sent: Error during planning: Invalid function 'date_diff'. Did you mean '<hidden>'?
+set2_final_r1: 7 queries rejected at planning; the model's copy of the error had words hidden in 6
+set2_final_r1: 4 runs ended 'no query passed the checks': s05 s08 s11 s29
+set2_round2_r1: 2 queries rejected at planning; the model's copy of the error had words hidden in 0
+set2_round2_r1: 0 runs ended 'no query passed the checks':
+```
+
+## 20. What setup built: the context layer
+
+```
+context layer: 24 row keys, 107 relationships, 3 tables that keep earlier records
+  graded against the kit's declared keys: row keys 22 of 24, relationships 102 of 102, 4 found that the kit does not declare
+  reviewed sentences kept: 24 tables, 89 columns, 5 notes (29 carry a check)
+  row keys profiling got wrong (corrected by a reviewed entry): catalog_returns, inventory
+  relationships found that the kit does not declare: customer.c_last_review_date_sk -> date_dim.d_date_sk; web_page.wp_customer_sk -> customer.c_customer_sk; store_returns['sr_item_sk', 'sr_ticket_number'] -> store_sales['ss_item_sk', 'ss_ticket_number']; web_returns['wr_item_sk', 'wr_order_number'] -> web_sales['ws_item_sk', 'ws_order_number']
+  columns the local code book covers: 29
+```
+
+## 21. The notes to the user, tried on the answers of every version before the context layer
+
+```
+257 answered runs in ['set2_phase1_r1', 'set2_phase1_r2', 'set2_phase1_r3', 'set2_final_r1', 'set2_final_r2', 'set2_final_r3', 'set2_errfix_r1', 'set2_guardfix_r1'], 85 of them wrong
+  rows_left_out      on 200 answers, 71 of them wrong
+  rows_multiplied    on   4 answers,  4 of them wrong
+  value_no_row_has   on   4 answers,  1 of them wrong
+  versions_counted   on  11 answers, 11 of them wrong
+  wrong answers that carried a 'check this' or 'no row has' note: 16 of 85
+```
+
+## 21b. The same notes on the shipped agent's answers
+
+```
+106 answered runs in ['set2_round2_r1', 'set2_round2_r2', 'set2_round2_r3'], 17 of them wrong
+  rows_left_out      on  82 answers, 15 of them wrong
+  value_no_row_has   on   9 answers,  0 of them wrong
+  wrong answers that carried a 'check this' or 'no row has' note: 0 of 17
+```
+
+## 22. The first 36 questions again: round 1 final and the shipped agent
+
+```
+-- analysis/22_set1_round2.sql over final_r1, final_r2, final_r3, set1_round2_r1, set1_round2_r2, set1_round2_r3
+version              runs  reached  wrong  needless_refusal  failed  model_calls_per_question  input_tokens_per_question  output_tokens_per_question
+-------------------  ----  -------  -----  ----------------  ------  ------------------------  -------------------------  --------------------------
+1 round 1 final      108   93       14     1                 0       1.91                      2205.0                     645.0                     
+2 round 2 (shipped)  108   94       9      5                 0       1.83                      2880.0                     660.0                     
+```
+
+## 23. Agents checking each other: a vote over three answers to the same question
+
+```
+40 questions, 3 runs each (set2_round2_r1, set2_round2_r2, set2_round2_r3)
+  one answer per question:  101 of 120 runs, 33.7 of 40 on average
+  vote over the 3 answers:  35 of 40, for 3 times the model calls
+```
+
+## 24. The renamed twin: same rows and questions, no name the benchmark uses
+
+```
+-- analysis/23_twin.sql over set2_ctxoff_r1, set2_ctxoff_r2, set2_ctxoff_r3, set2_twin_ctxoff_r1, set2_twin_ctxoff_r2, set2_twin_ctxoff_r3, set2_round2_r1, set2_round2_r2, set2_round2_r3, set2_twin_ctxon_r1, set2_twin_ctxon_r2, set2_twin_ctxon_r3
+version                                     runs  reached  official_reached  official_runs  fresh_reached  fresh_runs  model_calls_per_question
+------------------------------------------  ----  -------  ----------------  -------------  -------------  ----------  ------------------------
+1 catalog only, the benchmark's own names   120   84       25                42             59             78          2.22                    
+2 catalog only, renamed twin                120   64       16                42             48             78          2.15                    
+3 context layer, the benchmark's own names  120   101      29                42             72             78          1.93                    
+4 context layer, renamed twin               120   98       26                42             72             78          1.91                    
+```
+
+## 25. Privacy scan of every request the shipped agent sent in the second round
+
+```
+python -m analysis.egress set2_round2_r1 set2_round2_r2 set2_round2_r3 set1_round2_r1 set1_round2_r2 set1_round2_r3 sealed_round2_r1 sealed_round2_r2 sealed_round2_r3
+608 model requests scanned
+CLEAN: no row, stored value or result value was sent
+```
+
+## 26. The sealed set: 30 questions, run only after the shipped code was tagged
+
+```
+-- analysis/24_sealed.sql over sealed_phase1_r1, sealed_phase1_r2, sealed_phase1_r3, sealed_final_r1, sealed_final_r2, sealed_final_r3, sealed_ctxoff_r1, sealed_ctxoff_r2, sealed_ctxoff_r3, sealed_round2_r1, sealed_round2_r2, sealed_round2_r3
+version                                        batches  runs  reached  wrong  needless_refusal  answered_unanswerable  failed  model_calls_per_question  input_tokens_per_question
+---------------------------------------------  -------  ----  -------  -----  ----------------  ---------------------  ------  ------------------------  -------------------------
+1 phase 1                                      3        90    51       34     1                 1                      3       2.01                      2524.0                   
+2 round 1 final                                3        90    57       24     5                 0                      4       2.28                      3361.0                   
+3 the shipped code with the context layer off  3        90    63       27     0                 0                      0       2.06                      2835.0                   
+4 round 2 (shipped)                            3        90    72       15     3                 0                      0       1.98                      3474.0                   
+```
+
+## 27. A fault in my own tooling: two batches in one folder broke the spend ledger
+
+```
+ledger_fault_r1: 30 runs, 15 ended on the broken ledger.  20261202-012512-706-z15.jsonl line 4: JSONDecodeError: Extra data: line 1 column 17 (char 16)
+ledger_fault_r2: 30 runs, 30 ended on the broken ledger.  20261202-012724-172-z01.jsonl line 3: JSONDecodeError: Extra data: line 1 column 17 (char 16)
+ledger_fault_r3: 30 runs, 28 ended on the broken ledger.  20261202-012735-466-z01.jsonl line 3: JSONDecodeError: Extra data: line 1 column 17 (char 16)
 ```
