@@ -129,7 +129,17 @@ def context(_batches: list) -> None:
     print(f"  columns the local code book covers: {len(built['coded'])}")
 
 
+def ledger(batches: list) -> None:
+    """The first attempt at the sealed set. Two batch processes shared one folder and one spend file."""
+    for batch in batches:
+        logs = [p for p in sorted((config.RUNS / batch).glob("*.jsonl")) if p.name != "results.jsonl"]
+        died = [p for p in logs if any(e["kind"] == "error" and "JSONDecodeError" in e["error"] for e in runlog.read(p))]
+        first = runlog.read(died[0]) if died else []
+        line = next((f"{died[0].name} line {n}: {e['error']}" for n, e in enumerate(first, 1) if e["kind"] == "error"), "")
+        print(f"{batch}: {len(logs)} runs, {len(died)} ended on the broken ledger.  {line}")
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     {"trail": trail, "hidden": hidden, "warnings": warnings, "vote": vote, "labels": labels,
-     "context": context}[sys.argv[1]](sys.argv[2:])
+     "context": context, "ledger": ledger}[sys.argv[1]](sys.argv[2:])

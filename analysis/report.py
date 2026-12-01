@@ -11,7 +11,7 @@ import sys
 
 from agent import config, runlog
 
-from . import data_facts, egress, guessed_values, plans_before_lookup, tables
+from . import data_facts, egress, guessed_values, plans_before_lookup, round2, tables
 
 FREE_KEY = ["phase1", "phase1_4keys", "phase1_one_worker", "fix_rate_limit", "final"]
 PHASE1 = ["phase1", "phase1_4keys"]
@@ -19,6 +19,18 @@ BASE, PLAN, GUARD = (["base_r1", "base_r2", "base_r3"], ["plan_r1", "plan_r2", "
                      ["final_r1", "final_r2", "final_r3"])
 LOOP, SHOWN = ["loop_r1", "loop_r2", "loop_r3"], ["values_shown_r1", "values_shown_r2", "values_shown_r3"]
 SMALL = ["small_model_r1", "small_model_r2", "small_model_r3"]
+
+
+def _three(name: str) -> list:
+    return [f"{name}_r{i}" for i in (1, 2, 3)]
+
+
+S2_PHASE1, S2_ROUND1, S2_ROUND2, S2_OFF = _three("set2_phase1"), _three("set2_final"), _three("set2_round2"), _three("set2_ctxoff")
+S2_STEPS = ["set2_errfix_r1", "set2_guardfix_r1", "set2_context_r1"]
+S1_ROUND2 = _three("set1_round2")
+TWIN_OFF, TWIN_ON = _three("set2_twin_ctxoff"), _three("set2_twin_ctxon")
+SEALED_PHASE1, SEALED_ROUND1 = _three("sealed_phase1"), _three("sealed_final")
+SEALED_OFF, SEALED_ROUND2 = _three("sealed_ctxoff"), _three("sealed_round2")
 
 SECTIONS = [
     ("0. Facts about the data that shaped the design", "script", data_facts.main, ["phase1"]),
@@ -50,6 +62,32 @@ SECTIONS = [
     ("13. Privacy scan of every request the shipped agent sent",
      "scan", None, PHASE1 + ["phase1_one_worker", "fix_rate_limit", "final"] + BASE + PLAN + GUARD),
     ("14. The scan on the experiment that sends stored values on purpose (it must find them)", "scan", None, SHOWN[:1]),
+    # ---- The second round of Phase 2 (2 Dec). Questions: evals/set2.jsonl (development), evals/sealed.jsonl.
+    ("15. Second question set, 40 questions written without sight of the agent: every version",
+     "sql", "20_set2_versions.sql", S2_PHASE1 + S2_ROUND1 + S2_STEPS + S2_ROUND2 + S2_OFF),
+    ("16. Second question set, question by question", "sql", "21_set2_question_by_question.sql",
+     S2_PHASE1 + S2_ROUND1 + S2_ROUND2 + S2_OFF),
+    ("17. The misses I read and named (analysis/failure_labels.csv)", "script", round2.labels, GUARD[:1]),
+    ("18. The bug, one run line by line: my guard turned a right query into a wrong answer",
+     "script", lambda b: round2.trail([b[0], "s35"]), S2_ROUND1[:1]),
+    ("18b. The same question after the fix", "script", lambda b: round2.trail([b[0], "s35"]), S2_ROUND2[:1]),
+    ("19. A second fault: what the engine said and what the model was sent, before and after the fix",
+     "script", round2.hidden, S2_ROUND1[:1] + S2_ROUND2[:1]),
+    ("20. What setup built: the context layer", "script", round2.context, S2_ROUND2[:1]),
+    ("21. The notes to the user, tried on the answers of every version before the context layer",
+     "script", round2.warnings, S2_PHASE1 + S2_ROUND1 + S2_STEPS[:2]),
+    ("21b. The same notes on the shipped agent's answers", "script", round2.warnings, S2_ROUND2),
+    ("22. The first 36 questions again: round 1 final and the shipped agent", "sql", "22_set1_round2.sql",
+     GUARD + S1_ROUND2),
+    ("23. Agents checking each other: a vote over three answers to the same question", "script", round2.vote, S2_ROUND2),
+    ("24. The renamed twin: same rows and questions, no name the benchmark uses", "sql", "23_twin.sql",
+     S2_OFF + TWIN_OFF + S2_ROUND2 + TWIN_ON),
+    ("25. Privacy scan of every request the shipped agent sent in the second round",
+     "scan", None, S2_ROUND2 + S1_ROUND2 + SEALED_ROUND2),
+    ("26. The sealed set: 30 questions, run only after the shipped code was tagged", "sql", "24_sealed.sql",
+     SEALED_PHASE1 + SEALED_ROUND1 + SEALED_OFF + SEALED_ROUND2),
+    ("27. A fault in my own tooling: two batches in one folder broke the spend ledger", "script", round2.ledger,
+     ["ledger_fault_r1", "ledger_fault_r2", "ledger_fault_r3"]),
 ]
 
 
@@ -69,11 +107,11 @@ def run_section(kind, what, batches) -> str:
             kinds = {}
             for _, k, _ in found:
                 kinds[k] = kinds.get(k, 0) + 1
-            requests = sum(1 for b in batches for p in (config.RUNS / b).glob("*-q*.jsonl")
+            requests = sum(1 for b in batches for p in (config.RUNS / b).glob("*.jsonl") if p.name != "results.jsonl"
                            for e in runlog.read(p) if e["kind"] == "model_call")
             print(f"python -m analysis.egress {' '.join(batches)}")
             print(f"{requests} model requests scanned")
-            print("CLEAN: no row or result value was sent" if not found else f"{len(found)} findings: {kinds}")
+            print("CLEAN: no row, stored value or result value was sent" if not found else f"{len(found)} findings: {kinds}")
     return out.getvalue().rstrip()
 
 
