@@ -124,8 +124,15 @@ def context(_batches: list) -> None:
     print(summary(built))
     grade = built["graded_against_declared_keys"]
     print("  row keys profiling got wrong (corrected by a reviewed entry):", ", ".join(grade["keys_wrong"]))
-    print("  relationships found that the kit does not declare:",
-          "; ".join(grade["found_but_not_declared"] + grade["composite_found"]))
+    from agent import profile
+    declared = {(r[0], r[1]) for r in json.loads(profile.DECLARED.read_text(encoding="utf-8"))["foreign_keys"]}
+    extra = [r for r in built["relationships"]
+             if isinstance(r["column"], list) or (r["table"], r["column"]) not in declared]
+    print(f"  the {len(extra)} relationships found that the kit does not declare:")
+    for r in extra:
+        left = " + ".join(r["column"]) if isinstance(r["column"], list) else r["column"]
+        right = " + ".join(r["key"]) if isinstance(r["key"], list) else r["key"]
+        print(f"    {r['table']}.{left} -> {r['parent']}.{right}")
     print(f"  columns the local code book covers: {len(built['coded'])}")
 
 
@@ -139,7 +146,43 @@ def ledger(batches: list) -> None:
         print(f"{batch}: {len(logs)} runs, {len(died)} ended on the broken ledger.  {line}")
 
 
+def codes(batches: list) -> None:
+    """Which commit each batch ran on (the first line of every log). '+dirty' = a tracked file was being edited."""
+    for batch in batches:
+        seen = collections.Counter(runlog.read(p)[0]["code"] for p in (config.RUNS / batch).glob("*.jsonl")
+                                   if p.name != "results.jsonl")
+        print(f"{batch:22s} " + ", ".join(f"{code} ({n} runs)" for code, n in seen.items()))
+
+
+def replayed(batches: list) -> None:
+    from evals.replay_batch import replay
+    result = replay(batches)
+    print(f"{sum(result['counts'].values())} runs of {len(batches)} batches replayed: {result['counts']}")
+    for line in result["not_same"]:
+        print("  ", line)
+
+
+def second_writer(batches: list) -> None:
+    """The third question set (evals/writer2.jsonl), per version: runs that reached the outcome, of three."""
+    by_version = collections.defaultdict(list)
+    for batch in batches:
+        version = batch[len("writer2_"):-3]
+        by_version[version].append([r for r, _ in _runs(batch)])
+    names = {"phase1": "1 phase 1", "final": "2 round 1 final", "ctxoff": "3 the shipped code, context layer off",
+             "round2": "4 round 2 (shipped)"}
+    for version, label in names.items():
+        runs = [r for batch in by_version.get(version, []) for r in batch]
+        if runs:
+            good = sum(r["verdict"] in ("correct", "correct_refusal") for r in runs)
+            per_batch = [sum(r["verdict"] in ("correct", "correct_refusal") for r in batch) for batch in by_version[version]]
+            wrong = sum(r["verdict"] == "wrong" for r in runs)
+            print(f"{label:40s} {good:3d} of {len(runs)}   per run: {per_batch}   wrong: {wrong}   "
+                  f"needless refusals: {sum(r['verdict'] == 'needless_refusal' for r in runs)}   "
+                  f"failed: {sum(r['verdict'] == 'failed' for r in runs)}")
+
+
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     {"trail": trail, "hidden": hidden, "warnings": warnings, "vote": vote, "labels": labels,
-     "context": context, "ledger": ledger}[sys.argv[1]](sys.argv[2:])
+     "context": context, "ledger": ledger, "codes": codes, "replayed": replayed,
+     "second_writer": second_writer}[sys.argv[1]](sys.argv[2:])

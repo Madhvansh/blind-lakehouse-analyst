@@ -129,7 +129,7 @@ def summary(built: dict) -> str:
              f"{len(built['history'])} tables that keep earlier records",
              f"  graded against the kit's declared keys: row keys {g.get('keys_found_equal')} of {g.get('keys_declared')}, "
              f"relationships {g.get('declared_and_found')} of {g.get('relationships_declared')}, "
-             f"{len(g.get('found_but_not_declared', [])) + len(g.get('composite_found', []))} found that the kit does not declare",
+             f"{len(built['relationships']) - (g.get('declared_and_found') or 0)} found that the kit does not declare",
              f"  reviewed sentences kept: {len(built['tables'])} tables, {len(built['columns'])} columns, "
              f"{len(built['notes'])} notes ({built['sentences_checked']} carry a check)"]
     for d in built["dropped"]:

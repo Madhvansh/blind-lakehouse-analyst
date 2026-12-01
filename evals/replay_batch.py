@@ -1,0 +1,52 @@
+"""Replays every run of finished batches with today's code and the recorded model replies. No model call.
+
+    python -m evals.replay_batch sealed_round2_r1 sealed_round2_r2 ...
+
+Each run is replayed the way it was made (with or without the context layer). The model's replies come from
+the log; the lookups, the checks and the queries run for real. A run counts as the same when today's code
+ends with the same outcome, the same query and the same result. A run "diverges" when today's code sends
+the model a request the recording does not hold, which means the code now behaves differently on that run.
+This is how a late change to a guard was shown to alter none of the measured runs without measuring again.
+"""
+import collections
+import sys
+import tempfile
+from pathlib import Path
+
+from agent import config, runlog
+from agent.context import attach
+from agent.engine import Sandbox
+from agent.lake import Catalog
+from agent.llm import LLM
+from agent.workflow import answer
+
+
+def replay(batches: list) -> dict:
+    sandbox, counts, different = Sandbox(), collections.Counter(), []
+    catalogs = {flag: attach(Catalog(), on=flag) for flag in (True, False)}
+    out = Path(tempfile.mkdtemp(prefix="replay_"))
+    for batch in batches:
+        for path in sorted((config.RUNS / batch).glob("*.jsonl")):
+            if path.name == "results.jsonl":
+                continue
+            events = runlog.read(path)
+            start, old = events[0], next(e for e in events if e["kind"] == "final")
+            recording = {e["request_hash"]: e for e in events if e["kind"] == "model_call"}
+            llm = LLM(start["provider"], start["model"], recording=recording)
+            new = answer(start["question"], llm, sandbox, catalogs[bool(start.get("context", False))], out, label="replay")
+            same = (old["outcome"], old.get("fingerprint"), old.get("sql")) == (new["outcome"], new.get("fingerprint"), new.get("sql"))
+            diverged = any(e["kind"] == "diverged" for e in runlog.read(new["log"]))
+            verdict = "same" if same else "diverged" if diverged else "different"
+            counts[verdict] += 1
+            if not same:
+                different.append(f"{batch}/{path.name}: {verdict}")
+    sandbox.close()
+    return {"counts": dict(counts), "not_same": different}
+
+
+if __name__ == "__main__":
+    result = replay(sys.argv[1:])
+    total = sum(result["counts"].values())
+    print(f"{total} runs replayed with today's code: {result['counts']}")
+    for line in result["not_same"][:20]:
+        print("  ", line)

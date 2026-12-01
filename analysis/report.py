@@ -26,7 +26,9 @@ def _three(name: str) -> list:
 
 
 S2_PHASE1, S2_ROUND1, S2_ROUND2, S2_OFF = _three("set2_phase1"), _three("set2_final"), _three("set2_round2"), _three("set2_ctxoff")
-S2_STEPS = ["set2_errfix_r1", "set2_guardfix_r1", "set2_context_r1"]
+S2_STEPS = _three("set2_errfix") + _three("set2_guardfix") + ["set2_context_r1"]
+WRITER2 = {"phase 1": _three("writer2_phase1"), "round 1": _three("writer2_final"),
+           "layer off": _three("writer2_ctxoff"), "shipped": _three("writer2_round2")}
 S1_ROUND2 = _three("set1_round2")
 TWIN_OFF, TWIN_ON = _three("set2_twin_ctxoff"), _three("set2_twin_ctxon")
 SEALED_PHASE1, SEALED_ROUND1 = _three("sealed_phase1"), _three("sealed_final")
@@ -75,7 +77,7 @@ SECTIONS = [
      "script", round2.hidden, S2_ROUND1[:1] + S2_ROUND2[:1]),
     ("20. What setup built: the context layer", "script", round2.context, S2_ROUND2[:1]),
     ("21. The notes to the user, tried on the answers of every version before the context layer",
-     "script", round2.warnings, S2_PHASE1 + S2_ROUND1 + S2_STEPS[:2]),
+     "script", round2.warnings, S2_PHASE1 + S2_ROUND1 + S2_STEPS[:6]),
     ("21b. The same notes on the shipped agent's answers", "script", round2.warnings, S2_ROUND2),
     ("22. The first 36 questions again: round 1 final and the shipped agent", "sql", "22_set1_round2.sql",
      GUARD + S1_ROUND2),
@@ -86,8 +88,21 @@ SECTIONS = [
      "scan", None, S2_ROUND2 + S1_ROUND2 + SEALED_ROUND2),
     ("26. The sealed set: 30 questions, run only after the shipped code was tagged", "sql", "24_sealed.sql",
      SEALED_PHASE1 + SEALED_ROUND1 + SEALED_OFF + SEALED_ROUND2),
-    ("27. A fault in my own tooling: two batches in one folder broke the spend ledger", "script", round2.ledger,
+    ("27. A fault in my own tooling: two batches in one folder broke the spend ledger. These three batches were "
+     "the first attempt at the sealed set", "script", round2.ledger,
      ["ledger_fault_r1", "ledger_fault_r2", "ledger_fault_r3"]),
+    ("28. Sealed set, question by question: on how many of the 30 questions one version beats another",
+     "sql", "25_sealed_paired.sql", SEALED_PHASE1 + SEALED_ROUND1 + SEALED_OFF + SEALED_ROUND2),
+    ("29. The notes to the user on answers they were not built from: the earlier versions on the sealed set",
+     "script", round2.warnings, SEALED_PHASE1 + SEALED_ROUND1),
+    ("30. The code version each batch of the second round recorded", "script", round2.codes,
+     S2_ROUND2 + S2_OFF + S1_ROUND2 + SEALED_ROUND2 + SEALED_OFF + TWIN_OFF + TWIN_ON
+     + ["ledger_fault_r1", "ledger_fault_r2", "ledger_fault_r3"]),
+    ("31. Every measured run of the shipped agent replayed with today's code (recorded model replies, real queries)",
+     "script", round2.replayed, SEALED_ROUND2 + S2_ROUND2 + S1_ROUND2),
+    ("32. A third question set by a second writer (24 questions, a different assistant model, no sight of the "
+     "agent or of the other sets): runs that reached the outcome", "script", round2.second_writer,
+     sum(WRITER2.values(), [])),
 ]
 
 

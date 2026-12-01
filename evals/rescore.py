@@ -18,7 +18,7 @@ from .run import HERE
 
 def questions_and_references() -> tuple:
     questions, reference = {}, {}
-    for name in ("questions", "set2", "sealed"):
+    for name in ("questions", "set2", "sealed", "writer2"):
         file = HERE / f"{name}.jsonl"
         if file.exists():
             questions.update({q["id"]: q for q in map(json.loads, file.read_text(encoding="utf-8").splitlines())})

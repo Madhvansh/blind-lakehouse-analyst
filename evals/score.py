@@ -38,9 +38,13 @@ def same_value(agent, ref) -> bool:
     # The agent may show fewer decimals than the reference: accept 2 or more, rounded or cut off. Cut off was
     # added after the second question set: the agent's engine cuts a divided decimal at 6 places where the
     # reference engine keeps 10 digits, and 0.269342 against 0.2693425179 was scored wrong (set2 s04).
+    # Only for a number shown with 3 or more digits: "0.00" must not pass for 0.0049 (found in review; adding
+    # this changed no verdict in any saved batch).
     places = -a.as_tuple().exponent
     unit = Decimal(1).scaleb(-places)
-    return places >= 2 and a in (r.quantize(unit, rounding=ROUND_HALF_UP), r.quantize(unit, rounding=ROUND_DOWN))
+    shown = len(a.as_tuple().digits) if a != 0 else 0
+    return (places >= 2 and shown >= 3
+            and a in (r.quantize(unit, rounding=ROUND_HALF_UP), r.quantize(unit, rounding=ROUND_DOWN)))
 
 
 def same_result(agent: dict, ref: dict, ordered: bool) -> bool:

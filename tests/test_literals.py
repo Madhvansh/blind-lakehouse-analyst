@@ -122,5 +122,23 @@ def test_the_user_is_shown_the_stored_values_of_a_small_column(lake):
     assert "4 yr Degree" in shown and "4 yr Degree" not in literals.complaint(out["missing"])
 
 
+def test_the_guard_is_not_slipped_by_upper_case_reversed_operands_or_a_wrapped_column(lake):
+    """Found by an independent review of the finished code: each of these three forms passed unchecked and
+    returned no rows without a word."""
+    catalog, sandbox = lake
+    book = literals.CodeBook(CODED)
+    shouted = literals.check("SELECT count(*) FROM STORE S WHERE S.S_STATE = 'Tennessee'", catalog, sandbox, book)
+    assert shouted["ok"] and "S.S_STATE = 'TN'" in shouted["sql"]
+    reversed_ = literals.check("SELECT count(*) FROM customer_demographics WHERE 'Married' = cd_marital_status",
+                               catalog, sandbox, book)
+    assert reversed_["ok"] and "'M' = cd_marital_status" in reversed_["sql"]
+    wrapped = literals.check("SELECT count(*) FROM customer_demographics WHERE lower(cd_marital_status) = 'married'",
+                             catalog, sandbox, book)
+    assert not wrapped["ok"] and wrapped["misused"][0]["wrapped"] == "lower"
+    assert "matches no row" in literals.complaint(wrapped["missing"], wrapped["misused"])
+    fine = literals.check("SELECT count(*) FROM item WHERE lower(i_category) = 'books'", catalog, sandbox, book)
+    assert fine["ok"] and fine["sql"].endswith("lower(i_category) = 'books'")  # it matches rows: left alone
+
+
 def test_no_plain_word_in_the_code_book_stands_for_two_codes():
     literals.CodeBook({})  # the constructor refuses a code book in which one word means two members

@@ -18,8 +18,10 @@ OUTCOME = (
 
 # The sentence above was written before the first run and is what Phase 1 and the first round of Phase 2
 # were built and measured against. The second round changed one part of it, on evidence from the logs and
-# in the open: the model may also be sent the context layer. What may never be sent got stricter, not
-# looser: a stored value is now named, and the build refuses a context layer that contains one.
+# in the open. What may be sent got wider: the context layer, which is reviewed sentences plus facts about
+# structure that were worked out from the data (which column points where, which share is empty, how many
+# records describe how many things). What may never be sent is now said in full: a stored value is named,
+# and the build refuses a context layer that contains one.
 OUTCOME_WITH_CONTEXT = (
     "Given a plain-English question about a 24-table retail lakehouse, return the correct answer and the "
     "single read-only SQL query that produced it, or say the lakehouse cannot answer it, while the model is "
