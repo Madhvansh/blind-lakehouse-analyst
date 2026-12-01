@@ -37,7 +37,11 @@ def scopes(sql: str, catalog) -> list:
     out = []
     for select in sqlglot.parse_one(sql, read="postgres").find_all(exp.Select):
         joins = list(select.args.get("joins") or [])
-        sources = [select.args["from"].this] if select.args.get("from") is not None else []
+        # The parser library renamed this field between versions ("from", then "from_"). Reading only one
+        # of them made every note vanish, silently, in a fresh install: caught by running the tests in a clean
+        # clone, where the library is the published one and not the fork on my machine.
+        start = select.args.get("from") or select.args.get("from_")
+        sources = [start.this] if start is not None else []
         sources += [j.this for j in joins]
         aliases = {s.alias_or_name: s.name for s in sources if isinstance(s, exp.Table) and s.name in catalog.tables}
 
