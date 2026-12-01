@@ -33,6 +33,20 @@ def fingerprint(columns: list, rows: list) -> str:
     return hashlib.sha256(body.encode()).hexdigest()[:16]
 
 
+_FUNCTIONS = None
+
+
+def function_names() -> list:
+    """Every SQL function this engine has, asked from the engine itself. No table is loaded for this."""
+    global _FUNCTIONS
+    if _FUNCTIONS is None:
+        from datafusion import SessionConfig, SessionContext
+        ctx = SessionContext(SessionConfig().with_information_schema(True))
+        rows = ctx.sql("SELECT DISTINCT routine_name FROM information_schema.routines").to_arrow_table().to_pylist()
+        _FUNCTIONS = sorted(r["routine_name"] for r in rows)
+    return _FUNCTIONS
+
+
 def _worker(conn, lake_dir: str) -> None:
     from datafusion import SessionConfig, SessionContext, SQLOptions
 

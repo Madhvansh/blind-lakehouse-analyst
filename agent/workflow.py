@@ -41,11 +41,13 @@ CODE_VERSION = _code_version()  # read once, when the code is loaded: it names t
 
 
 def clean_error(error: str, sql: str, names: set) -> str:
-    """An engine error can quote a cell value. Before it goes back to the model, hide every quoted piece
-    and every long number unless it is a catalog name or a whole word or quoted value of the model's own
-    query. Whole pieces only: a cell value that merely sits inside a longer word of the query is hidden."""
+    """For an error raised while a query was RUNNING. Such an error can quote a cell value. Before it goes
+    back to the model, hide every quoted piece and every long number unless it is a catalog name or a whole
+    word or quoted value of the model's own query (in either letter case: the engine lowercases names).
+    Whole pieces only: a cell value that merely sits inside a longer word of the query is hidden."""
     text = error.strip()[:600]
     own = set(re.findall(r"'([^']*)'", sql)) | set(re.findall(r"[A-Za-z_][A-Za-z_0-9.]*|\d[\d.]*", sql))
+    own |= {word.lower() for word in own}
 
     def hide_quoted(match):
         inner = match.group(2)
@@ -53,6 +55,25 @@ def clean_error(error: str, sql: str, names: set) -> str:
 
     text = re.sub(r"(['\"`])(.*?)\1", hide_quoted, text)
     return re.sub(r"\b\d[\d.,]{2,}\b", lambda m: m.group(0) if m.group(0) in own else "<number>", text)
+
+
+def explain_rejection(error: str) -> str:
+    """For an error raised while a query was only PLANNED. No data has been read at that point, so the
+    error can name nothing but the query's own words and the engine's vocabulary, and it goes to the model
+    whole. Until the second question set this text went through clean_error too. The logs showed the cost:
+    "Invalid function 'date_diff'. Did you mean 'date_bin'?" reached the model as "Did you mean '<hidden>'?",
+    and once as "Invalid function '<hidden>'", so the model sent the same function again and the run failed
+    after three tries (runs/set2_final_r1, s08 and s11).
+    When the engine does not know a function, the functions it does have with a similar name are added."""
+    text = error.strip()[:600]
+    unknown = re.search(r"Invalid function '([^']+)'", text)
+    if unknown:
+        from .engine import function_names
+        words = [w for w in re.split(r"[_\W]+", unknown.group(1).lower()) if len(w) >= 3]
+        similar = [f for f in function_names() if any(w in f for w in words)][:25]
+        if similar:
+            text += " Functions this engine has with a similar name: " + ", ".join(similar) + "."
+    return text
 
 
 def render_answer(result: dict) -> str:
@@ -111,7 +132,7 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog) -> dict:
     # 3 plan + SQL, 4 check, 5 run. A failed check sends the complaint back to step 3.
     parts = [{"role": "system", "origin": "static", "text": WRITE_PROMPT}, ask,
              {"role": "user", "origin": "catalog", "text": "Columns:\n" + cards}]
-    missing = []
+    missing, last_complaint = [], None
     for attempt in range(1 + config.MAX_SQL_RETRIES):
         draft = parse_json(llm.chat(log, "write_sql", parts))
         sql = draft.get("sql") if isinstance(draft, dict) else None
@@ -128,6 +149,10 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog) -> dict:
             final, complaint, missing = _check_and_run(sql, sandbox, catalog, log)
             if final:
                 return final
+        if complaint == last_complaint:  # the logs show the same failure three times in a row (set2, s29)
+            complaint += " This is the same failure as on the last attempt: the same approach will fail again."
+        else:
+            last_complaint = complaint
         parts = parts + [{"role": "user", "origin": "model", "text": "Your previous query:\n" + sql},
                          {"role": "user", "origin": "validator", "text": complaint + " Fix it and reply in the same JSON form."}]
     if missing:  # the model could not fix a text value it cannot see: show the stored values to the user
@@ -147,7 +172,7 @@ def _check_and_run(sql: str, sandbox, catalog, log):
     checked = _tool(log, "check", "sql_check", {"sql": sql}, lambda: sandbox.check(sql))
     if not checked["ok"]:
         return None, _fail(log, "check", "engine_accepts_read_only_query",
-                           "The engine rejected the query: " + clean_error(checked["error"], sql, names)), []
+                           "The engine rejected the query: " + explain_rejection(checked["error"])), []
     log.event("gate", step="check", check="engine_accepts_read_only_query", passed=True)
 
     # The guard: do the text values in the query exist in the data? Checked here, never shown to the model.

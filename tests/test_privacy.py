@@ -71,3 +71,44 @@ def test_catalog_file_holds_no_cell_value():
         assert set(table) == {"rows", "columns"}
         for column in table["columns"]:
             assert set(column) == {"name", "type", "empty_share", "distinct"}
+
+
+# ---- Second round. The error cleaner was hiding the engine's own words from the model (set2, s08 and s11).
+
+def test_a_planning_error_reaches_the_model_whole_with_the_engines_similar_functions():
+    """runs/set2_final_r1, s08 line 8: the engine said this; line 9: the model was sent '<hidden>' instead."""
+    raw = "Error during planning: Invalid function 'date_diff'.\nDid you mean 'date_bin'?"
+    said = workflow.explain_rejection(raw)
+    assert "'date_diff'" in said and "'date_bin'" in said and "<hidden>" not in said
+    assert "date_part" in said and "date_trunc" in said  # the engine's own list, asked from the engine
+
+
+def test_the_cleaner_knows_the_models_own_word_in_either_letter_case():
+    """s11 line 17: the model wrote DATEDIFF, the engine reported 'datediff', the cleaner hid it."""
+    cleaned = workflow.clean_error("Cannot cast string 'datediff' here", "SELECT DATEDIFF(a, b) FROM t", Catalog().names())
+    assert "'datediff'" in cleaned
+
+
+def test_planning_never_puts_a_stored_value_into_an_error():
+    """The claim the fix rests on: a query that is only planned has read no data. Probe it with queries that
+    would quote cell values if they ran (casts of text columns) and with plainly broken ones, and search every
+    planning error for any stored value."""
+    from agent import privacy
+    from agent.engine import Sandbox
+    sandbox, catalog = Sandbox(), Catalog()
+    values = privacy.lake_text_values(catalog.names())
+    probes = ["SELECT CAST(s_manager AS BIGINT) FROM store",
+              "SELECT CAST(hd_buy_potential AS BIGINT) FROM household_demographics",
+              "SELECT date_diff(d_date, d_date) FROM date_dim",
+              "SELECT no_such_column FROM customer",
+              "SELECT c_first_name FROM customer GROUP BY c_last_name",
+              "SELECT * FROM no_such_table",
+              "SELECT sum(c_first_name) FROM customer",
+              "SELECT c_first_name + 1 FROM customer WHERE c_last_name = 5"]
+    try:
+        for sql in probes:
+            checked = sandbox.check(sql)
+            if not checked["ok"]:
+                assert privacy.whole_word_hits(checked["error"], values) == [], sql
+    finally:
+        sandbox.close()
