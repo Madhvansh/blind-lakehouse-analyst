@@ -25,6 +25,13 @@ def test_cleaning_keeps_what_the_model_already_knows():
     assert "'Books'" in workflow.clean_error("bad value 'Books'", "SELECT 1 FROM item WHERE i_category = 'Books'", names)
 
 
+def test_a_cell_value_inside_a_longer_word_of_the_query_is_still_hidden():
+    """Found in review: the cleaner used to keep any quoted text that was a substring of the query."""
+    names = Catalog().names()
+    cleaned = workflow.clean_error("Cannot cast string 'ELECT' and 'ore' to Int64", SQL, names)
+    assert "ELECT" not in cleaned and "'ore'" not in cleaned
+
+
 def _batch_with(tmp_path, monkeypatch, validator_text: str, question: str = "How many stores have manager 8?"):
     """A one-run batch on disk whose request carries `validator_text`, so the scan reads it like a real log."""
     folder = tmp_path / "probe"

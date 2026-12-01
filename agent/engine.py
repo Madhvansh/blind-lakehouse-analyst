@@ -86,7 +86,7 @@ class Sandbox:
         return {"ok": False, "error": problem, "ms": round(timeout * 1000)}
 
     def check(self, sql: str) -> dict:
-        return self._call("check", sql, 15)
+        return self._call("check", sql, config.QUERY_TIMEOUT_S)
 
     def run(self, sql: str, timeout: float = config.QUERY_TIMEOUT_S) -> dict:
         return self._call("run", sql, timeout)

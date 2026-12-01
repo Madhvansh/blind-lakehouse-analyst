@@ -4,7 +4,7 @@
 -- small_model = the shipped agent on gpt-oss-20b instead of gpt-oss-120b.
 SELECT CASE WHEN batch LIKE 'base%' THEN '1 phase 1 steps'
             WHEN batch LIKE 'plan%' THEN '2 plan after lookup'
-            WHEN batch LIKE 'guard%' THEN '3 plus text-value guard'
+            WHEN batch LIKE 'final%' THEN '3 plus text-value guard (shipped)'
             WHEN batch LIKE 'loop%' THEN '4 free tool loop'
             WHEN batch LIKE 'values%' THEN '5 values shown (experiment)'
             ELSE '6 shipped agent, smaller model gpt-oss-20b' END                                  AS version,

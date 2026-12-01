@@ -1,18 +1,20 @@
 """A guard the data needs: check the text values in a query against the data, locally.
 
 The model never sees a stored value, so it has to guess them: 'Married' where the data stores 'M',
-'Q2' where it stores '2001Q2'. A wrong guess is not an error to the engine. The query runs, matches no
+'Q4' where it stores '2000Q4'. A wrong guess is not an error to the engine. The query runs, matches no
 row, and the answer is "no rows" or an empty total that looks like a result.
 
 This guard runs after the engine has accepted the query and before the query is trusted:
   1. find every comparison of a text column with a text value (col = 'x', col <> 'x', col IN ('x', 'y'));
   2. ask the engine whether each value exists in its column;
-  3. a missing value is repaired here, without the model, when exactly one stored value fits a simple rule;
+  3. if the only difference is upper or lower case ('books' for 'Books'), fix it here and say so;
   4. otherwise the caller tells the model only this: "your value 'x' is not in column c". Nothing stored
      is revealed. If the model still cannot fix it, the user is shown the stored values. It is their data.
-"""
-import re
 
+Step 3 used to do more. The first version also mapped a value to a stored initial letter or to a stored
+word it contained. A review found it would turn 'Separated' into 'S', which this data uses for single.
+A silent wrong repair is worse than no repair, so only the case rule is left.
+"""
 import sqlglot
 from sqlglot import exp
 
@@ -44,58 +46,39 @@ def text_comparisons(sql: str, catalog) -> list:
     return sorted(set(found))
 
 
-def _one_match(value: str, stored: list):
-    """The single stored value that fits, or None. Rules, in order; each must leave exactly one candidate."""
-    wanted = value.strip().lower()
-    rules = (
-        lambda s: s.strip().lower() == wanted,                                    # same text, other case
-        lambda s: len(s.strip()) == 1 and wanted[:1] == s.strip().lower(),        # stored as its initial letter
-        lambda s: re.search(rf"\b{re.escape(s.strip().lower())}\b", wanted) is not None
-        or re.search(rf"\b{re.escape(wanted)}\b", s.strip().lower()) is not None,   # one contains the other as a word
-    )
-    for rule in rules:
-        hits = [s for s in stored if s and s.strip() and rule(s)]
-        if len(hits) == 1:
-            return hits[0]
-        if len(hits) > 1:
-            return None
-    return None
+def _quote(text: str) -> str:
+    return "'" + text.replace("'", "''") + "'"
 
 
 def check(sql: str, catalog, sandbox) -> dict:
-    """Returns {"ok", "sql" (possibly repaired), "repairs", "missing", "problems"} for the workflow to act on."""
+    """Returns {"ok", "sql" (possibly with case fixed), "repairs", "missing", "queries"}.
+    "queries" lists every lookup this guard ran on the engine, so the log shows them."""
     try:
         comparisons = text_comparisons(sql, catalog)
     except sqlglot.errors.SqlglotError as error:  # the engine accepted it, this parser did not: skip the guard
-        return {"ok": True, "sql": sql, "repairs": [], "missing": [], "skipped": str(error)[:120]}
-    repairs, missing = [], []
+        return {"ok": True, "sql": sql, "repairs": [], "missing": [], "queries": [], "skipped": str(error)[:120]}
+    repairs, missing, queries, fixed = [], [], [], sql
     for table, column, value in comparisons:
-        quoted = value.replace("'", "''")
-        exists = sandbox.run(f"SELECT 1 FROM {table} WHERE {column} = '{quoted}' LIMIT 1")
-        if not exists["ok"] or exists["row_count"] > 0:
+        lookup = f"SELECT DISTINCT {column} FROM {table} WHERE lower(trim({column})) = lower(trim({_quote(value)}))"
+        queries.append(lookup)
+        found = sandbox.run(lookup)
+        stored = [row[0] for row in found.get("rows", [])] if found["ok"] else [value]
+        if value in stored:
             continue
-        distinct = next(c["distinct"] for c in catalog.tables[table]["columns"] if c["name"] == column)
-        stored = []
-        if distinct <= 1000:
-            listing = sandbox.run(f"SELECT DISTINCT {column} FROM {table} WHERE {column} IS NOT NULL ORDER BY 1")
-            stored = [row[0] for row in listing.get("rows", [])]
-        match = _one_match(value, stored)
-        entry = {"table": table, "column": column, "value": value, "distinct": distinct}
-        if match is not None:
-            repairs.append({**entry, "stored": match})
-        else:
-            missing.append({**entry, "stored_values": stored[:MAX_VALUES_SHOWN] if distinct <= MAX_VALUES_SHOWN else None})
-    fixed = sql
-    for r in repairs:  # replace the quoted value only where it cannot be confused with another column's value
-        literal, clash = "'" + r["value"].replace("'", "''") + "'", False
-        for other in comparisons:
-            clash = clash or (other[2] == r["value"] and (other[0], other[1]) != (r["table"], r["column"]))
-        if clash:
-            missing.append({**{k: r[k] for k in ("table", "column", "value", "distinct")}, "stored_values": None})
-        else:
-            fixed = fixed.replace(literal, "'" + r["stored"].replace("'", "''") + "'")
-    repairs = [r for r in repairs if not any(m["value"] == r["value"] and m["column"] == r["column"] for m in missing)]
-    return {"ok": not missing, "sql": fixed, "repairs": repairs, "missing": missing}
+        info = next(c for c in catalog.tables[table]["columns"] if c["name"] == column)
+        entry = {"table": table, "column": column, "value": value, "distinct": info["distinct"]}
+        same_word_elsewhere = any(other[2] == value and other[:2] != (table, column) for other in comparisons)
+        if len(stored) == 1 and not same_word_elsewhere:  # the same word in another case: safe to fix here
+            repairs.append({**entry, "stored": stored[0]})
+            fixed = fixed.replace(_quote(value), _quote(stored[0]))
+            continue
+        shown = None
+        if info["distinct"] <= MAX_VALUES_SHOWN:  # only ever shown to the user, see explain_to_user
+            listing = f"SELECT DISTINCT {column} FROM {table} WHERE {column} IS NOT NULL ORDER BY 1"
+            queries.append(listing)
+            shown = [row[0] for row in sandbox.run(listing).get("rows", [])]
+        missing.append({**entry, "stored_values": shown})
+    return {"ok": not missing, "sql": fixed, "repairs": repairs, "missing": missing, "queries": queries}
 
 
 def complaint(missing: list) -> str:
@@ -113,4 +96,4 @@ def explain_to_user(missing: list) -> str:
     for m in missing:
         shown = (": " + ", ".join(map(str, m["stored_values"]))) if m.get("stored_values") else f" ({m['distinct']:,} distinct values)"
         lines.append(f"'{m['value']}' is not a value of {m['table']}.{m['column']}. Stored values{shown}")
-    return "Cannot answer as asked. " + " ".join(l + "." for l in lines) + " Ask again using a stored value."
+    return "Cannot answer as asked. " + " ".join(line + "." for line in lines) + " Ask again using a stored value."

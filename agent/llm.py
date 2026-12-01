@@ -197,5 +197,5 @@ class LLM:
             else:  # other errors: back off with jitter so parallel runs do not retry together
                 wait = retry_after + random.random() if retry_after else random.uniform(0.5, min(30.0, 2.0 ** attempt))
             log.event("model_retry", step=step, status=status, attempt=attempt, wait_ms=round(wait * 1000),
-                      detail=detail[:160])
+                      retry_after_s=retry_after, detail=detail[:300])  # the provider's own hint is logged too
             time.sleep(wait)

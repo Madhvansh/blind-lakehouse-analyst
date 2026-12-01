@@ -27,24 +27,33 @@ def test_finds_text_comparisons_and_their_tables(lake):
 def test_a_value_that_exists_passes_untouched(lake):
     catalog, sandbox = lake
     sql = "SELECT count(*) FROM item WHERE i_category = 'Books'"
-    assert literals.check(sql, catalog, sandbox) == {"ok": True, "sql": sql, "repairs": [], "missing": []}
+    out = literals.check(sql, catalog, sandbox)
+    assert out["ok"] and out["sql"] == sql and not out["repairs"] and not out["missing"]
+    assert len(out["queries"]) == 1  # the lookup the guard ran is reported, so it reaches the log
 
 
-def test_repairs_when_exactly_one_stored_value_fits(lake):
+def test_only_a_difference_in_case_is_repaired_here(lake):
     catalog, sandbox = lake
-    out = literals.check("SELECT count(*) FROM customer_demographics WHERE cd_marital_status = 'Married' "
-                         "AND cd_education_status = 'Some College' AND cd_gender = 'female'", catalog, sandbox)
-    assert out["ok"]
-    assert "cd_marital_status = 'M'" in out["sql"] and "= 'College'" in out["sql"] and "cd_gender = 'F'" in out["sql"]
-    assert len(out["repairs"]) == 3
+    out = literals.check("SELECT count(*) FROM item WHERE i_category = 'books'", catalog, sandbox)
+    assert out["ok"] and "i_category = 'Books'" in out["sql"]
+    assert out["repairs"][0]["value"] == "books" and out["repairs"][0]["stored"] == "Books"
 
 
-def test_reports_a_value_that_no_rule_can_place(lake):
+def test_a_lookalike_value_is_never_guessed(lake):
+    """The first version mapped a value to a stored initial letter: 'Separated' became 'S', which is single."""
+    catalog, sandbox = lake
+    for word in ("Separated", "Married", "Unmarried"):
+        out = literals.check(f"SELECT count(*) FROM customer_demographics WHERE cd_marital_status = '{word}'",
+                             catalog, sandbox)
+        assert not out["ok"] and not out["repairs"] and out["missing"][0]["value"] == word
+
+
+def test_the_model_is_told_its_own_value_and_never_a_stored_one(lake):
     catalog, sandbox = lake
     out = literals.check("SELECT count(*) FROM date_dim WHERE d_quarter_name = 'Q2'", catalog, sandbox)
     assert not out["ok"] and out["missing"][0]["value"] == "Q2"
     said = literals.complaint(out["missing"])
-    assert "Q2" in said and "2001Q2" not in said  # the model is told its own value, never a stored one
+    assert "Q2" in said and "2001Q2" not in said
     assert "date_dim.d_quarter_name" in literals.explain_to_user(out["missing"])
 
 

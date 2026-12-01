@@ -42,15 +42,17 @@ CODE_VERSION = _code_version()  # read once, when the code is loaded: it names t
 
 def clean_error(error: str, sql: str, names: set) -> str:
     """An engine error can quote a cell value. Before it goes back to the model, hide every quoted piece
-    and every long number that is neither a catalog name nor already in the model's own query."""
+    and every long number unless it is a catalog name or a whole word or quoted value of the model's own
+    query. Whole pieces only: a cell value that merely sits inside a longer word of the query is hidden."""
     text = error.strip()[:600]
+    own = set(re.findall(r"'([^']*)'", sql)) | set(re.findall(r"[A-Za-z_][A-Za-z_0-9.]*|\d[\d.]*", sql))
 
     def hide_quoted(match):
         inner = match.group(2)
-        return match.group(0) if inner in names or inner in sql else f"{match.group(1)}<hidden>{match.group(1)}"
+        return match.group(0) if inner in names or inner in own else f"{match.group(1)}<hidden>{match.group(1)}"
 
     text = re.sub(r"(['\"`])(.*?)\1", hide_quoted, text)
-    return re.sub(r"\b\d[\d.,]{2,}\b", lambda m: m.group(0) if m.group(0) in sql else "<number>", text)
+    return re.sub(r"\b\d[\d.,]{2,}\b", lambda m: m.group(0) if m.group(0) in own else "<number>", text)
 
 
 def render_answer(result: dict) -> str:
@@ -70,7 +72,9 @@ def _tool(log, step: str, name: str, tool_input: dict, call):
     started = time.perf_counter()
     output = call()
     ok = not (isinstance(output, dict) and output.get("ok") is False)
-    shown = {**output, "rows": output["rows"][:20]} if isinstance(output, dict) and "rows" in output else output
+    shown = output
+    if isinstance(output, dict) and len(output.get("rows", [])) > 20:
+        shown = {**output, "rows": output["rows"][:20], "rows_logged": f"first 20 of {output['row_count']}"}
     log.event("tool_call", step=step, tool=name, input=tool_input, output=shown, ok=ok,
               latency_ms=round((time.perf_counter() - started) * 1000))
     return output
@@ -151,17 +155,20 @@ def _check_and_run(sql: str, sandbox, catalog, log):
     if not guard["ok"]:
         return None, _fail(log, "check", "text_values_exist_in_data", literals.complaint(guard["missing"])), guard["missing"]
     log.event("gate", step="check", check="text_values_exist_in_data", passed=True, repaired=len(guard["repairs"]))
-    sql = guard["sql"]
+    model_sql, sql = sql, guard["sql"]  # sql may now hold a stored spelling; model_sql is what the model wrote
 
     result = _tool(log, "run", "run_sql", {"sql": sql}, lambda: sandbox.run(sql))
-    if not result["ok"]:
+    if not result["ok"]:  # the error is cleaned against the model's own query, never the repaired one
         return None, _fail(log, "run", "query_runs",
-                           "The query failed while running: " + clean_error(result["error"], sql, names)), []
+                           "The query failed while running: " + clean_error(result["error"], model_sql, names)), []
     again = _tool(log, "run", "run_sql_again", {"sql": sql}, lambda: sandbox.run(sql))
     same = again.get("fingerprint") == result["fingerprint"]
     log.event("gate", step="run", check="second_run_gives_same_result", passed=same)
     notes = [f"Note: '{r['value']}' was read as the stored value '{r['stored']}' ({r['table']}.{r['column']})."
              for r in guard["repairs"]]
+    if not same:
+        notes.append("Warning: a second run of this query returned a different result, so this answer may not "
+                     "repeat (for example a top-N cut through tied rows).")
     return {"outcome": "answered", "answer": "\n".join([render_answer(result)] + notes), "sql": sql,
             "columns": result["columns"], "rows": result["rows"], "row_count": result["row_count"],
             "fingerprint": result["fingerprint"], "second_run_same": same, "repairs": guard["repairs"]}, None, []
