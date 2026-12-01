@@ -1,0 +1,39 @@
+"""Paths, limits, the outcome sentence and the model endpoints. Every other file imports from here."""
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+LAKE = ROOT / "lake"                 # Parquet files, built by `python -m agent setup`
+CATALOG = LAKE / "catalog.json"      # table names, column names, types and counts. No values.
+RUNS = ROOT / "runs"                 # one .jsonl log per run
+PROMPTS = Path(__file__).resolve().parent / "prompts"
+
+OUTCOME = (
+    "Given a plain-English question about a 24-table retail lakehouse, return the correct answer and the "
+    "single read-only SQL query that produced it, or say the lakehouse cannot answer it, while the model is "
+    "sent only the catalog (table names, column names, types and counts) and never a row or a query result."
+)
+
+SCALE = 0.1              # TPC-DS scale factor: 24 tables, about 38 MB of Parquet
+ROW_CAP = 1000           # rows of a result that are kept and shown
+HARD_CAP = 200_000       # rows of a result that are read at all
+QUERY_TIMEOUT_S = 20     # a query still running after this is killed
+MAX_SQL_RETRIES = 2      # times the model may rewrite a query that failed a check
+MODEL_ATTEMPTS = 6       # tries for one model call when the provider answers 429 or 5xx
+
+PROVIDERS = {
+    "groq": {
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "key_env": "GROQ_API_KEY",
+        "model": "openai/gpt-oss-120b",
+    },
+    "openrouter": {
+        "url": "https://openrouter.ai/api/v1/chat/completions",
+        "key_env": "OPENROUTER_API_KEY",
+        "model": "openai/gpt-oss-120b",
+    },
+    "gemini": {
+        "url": "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        "key_env": "GEMINI_API_KEY",
+        "model": "gemini-3.8-flash",
+    },
+}

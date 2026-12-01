@@ -1,0 +1,158 @@
+"""The agent: six fixed steps with a check after each. Only steps 1 and 3 call the model.
+
+  1 plan       model  reads the question and the table list; picks tables or says "cannot answer"
+  2 look up    code   fetches the column cards of the picked tables from the catalog
+  3 write SQL  model  writes one SELECT from the question, the plan and the cards
+  4 check      code   the engine plans the query read-only; a failure goes back to step 3 as a complaint
+  5 run        code   runs the query, then runs it again and compares the two results
+  6 answer     code   formats the result. No model call here: the model never sees a row or a result.
+"""
+import datetime
+import hashlib
+import re
+import subprocess
+import time
+
+from . import config
+from .llm import LLM, parse_json
+from .runlog import RunLog
+
+PLAN_PROMPT = (config.PROMPTS / "plan.txt").read_text(encoding="utf-8")
+WRITE_PROMPT = (config.PROMPTS / "write_sql.txt").read_text(encoding="utf-8")
+PROMPT_VERSION = hashlib.sha256((PLAN_PROMPT + WRITE_PROMPT).encode()).hexdigest()[:8]
+
+
+def code_version() -> str:
+    def git(*args):
+        return subprocess.run(["git", *args], cwd=config.ROOT, capture_output=True, text=True).stdout.strip()
+    return (git("rev-parse", "--short", "HEAD") or "no-git") + ("+dirty" if git("status", "--porcelain") else "")
+
+
+def clean_error(error: str, sql: str, names: set) -> str:
+    """An engine error can quote a cell value. Before it goes back to the model, hide every quoted piece
+    and every long number that is neither a catalog name nor already in the model's own query."""
+    text = error.strip()[:600]
+
+    def hide_quoted(match):
+        inner = match.group(2)
+        return match.group(0) if inner in names or inner in sql else f"{match.group(1)}<hidden>{match.group(1)}"
+
+    text = re.sub(r"(['\"`])(.*?)\1", hide_quoted, text)
+    return re.sub(r"\b\d[\d.,]{2,}\b", lambda m: m.group(0) if m.group(0) in sql else "<number>", text)
+
+
+def render_answer(result: dict) -> str:
+    columns, rows, count = result["columns"], result["rows"], result["row_count"]
+    if count == 0:
+        return "The query returned no rows."
+    if count == 1 and len(columns) == 1:
+        return f"{columns[0]} = {rows[0][0]}"
+    shown = rows[:20]
+    lines = [" | ".join(columns)] + [" | ".join("" if v is None else str(v) for v in row) for row in shown]
+    return "\n".join(lines) + f"\n({count} rows" + (f", first {len(shown)} shown)" if count > len(shown) else ")")
+
+
+def _tool(log, step: str, name: str, tool_input: dict, call):
+    started = time.perf_counter()
+    output = call()
+    ok = not (isinstance(output, dict) and output.get("ok") is False)
+    log.event("tool_call", step=step, tool=name, input=tool_input, output=output, ok=ok,
+              latency_ms=round((time.perf_counter() - started) * 1000))
+    return output
+
+
+def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog) -> dict:
+    ask = {"role": "user", "origin": "user", "text": "Question: " + question}
+
+    # 1 plan
+    parts = [{"role": "system", "origin": "static", "text": PLAN_PROMPT}, ask,
+             {"role": "user", "origin": "catalog", "text": "Tables:\n" + catalog.table_list()}]
+    plan = None
+    for _ in range(2):
+        plan = parse_json(llm.chat(log, "plan", parts))
+        if isinstance(plan, dict) and plan.get("answerable") is False:
+            log.event("plan", answerable=False, tables=[], reason=plan.get("reason", ""))
+            return {"outcome": "refused", "answer": "Cannot answer: " + str(plan.get("reason", "no reason given"))}
+        tables = plan.get("tables") if isinstance(plan, dict) else None
+        unknown = [t for t in tables or [] if t not in catalog.tables]
+        if tables and not unknown:
+            log.event("gate", step="plan", check="plan_names_real_tables", passed=True)
+            break
+        complaint = (f"These tables do not exist: {unknown}. Choose only from the list."
+                     if unknown else "The reply was not the JSON form asked for.")
+        log.event("gate", step="plan", check="plan_names_real_tables", passed=False, complaint=complaint)
+        parts = parts + [{"role": "user", "origin": "validator", "text": complaint}]
+        plan = None
+    if plan is None:
+        return {"outcome": "failed", "answer": "Failed: the model did not produce a usable plan."}
+    log.event("plan", answerable=True, tables=plan["tables"], approach=plan.get("approach", ""))
+
+    # 2 look up the columns of the picked tables
+    cards = _tool(log, "lookup", "catalog_lookup", {"tables": plan["tables"]}, lambda: catalog.cards(plan["tables"]))
+
+    # 3 write SQL, 4 check, 5 run. A failed check sends the complaint back to step 3.
+    parts = [{"role": "system", "origin": "static", "text": WRITE_PROMPT}, ask,
+             {"role": "user", "origin": "model", "text": "Plan: " + str(plan.get("approach", ""))},
+             {"role": "user", "origin": "catalog", "text": "Columns:\n" + cards}]
+    names = catalog.names()
+    for attempt in range(1 + config.MAX_SQL_RETRIES):
+        draft = parse_json(llm.chat(log, "write_sql", parts))
+        sql = draft.get("sql") if isinstance(draft, dict) else None
+        if isinstance(draft, dict) and "sql" in draft and sql is None:
+            return {"outcome": "refused", "answer": "Cannot answer: " + str(draft.get("note", "no reason given"))}
+        if not isinstance(sql, str) or not sql.strip():
+            complaint, sql = "The reply was not the JSON form asked for.", ""
+            log.event("gate", step="write_sql", check="reply_has_sql", passed=False, complaint=complaint)
+        else:
+            sql = sql.strip().rstrip(";")
+            checked = _tool(log, "check", "sql_check", {"sql": sql}, lambda: sandbox.check(sql))
+            if checked["ok"]:
+                log.event("gate", step="check", check="engine_accepts_read_only_query", passed=True)
+                result = _tool(log, "run", "run_sql", {"sql": sql}, lambda: sandbox.run(sql))
+                if result["ok"]:
+                    again = _tool(log, "run", "run_sql_again", {"sql": sql}, lambda: sandbox.run(sql))
+                    same = again.get("fingerprint") == result["fingerprint"]
+                    log.event("gate", step="run", check="second_run_gives_same_result", passed=same)
+                    return {"outcome": "answered", "answer": render_answer(result), "sql": sql,
+                            "columns": result["columns"], "rows": result["rows"], "row_count": result["row_count"],
+                            "fingerprint": result["fingerprint"], "second_run_same": same,
+                            "note": draft.get("note", "")}
+                complaint = "The query failed while running: " + clean_error(result["error"], sql, names)
+                log.event("gate", step="run", check="query_runs", passed=False, complaint=complaint)
+            else:
+                complaint = "The engine rejected the query: " + clean_error(checked["error"], sql, names)
+                log.event("gate", step="check", check="engine_accepts_read_only_query", passed=False,
+                          complaint=complaint)
+        parts = parts + [{"role": "user", "origin": "model", "text": "Your previous query:\n" + sql},
+                         {"role": "user", "origin": "validator", "text": complaint + " Fix it and reply in the same JSON form."}]
+    return {"outcome": "failed", "answer": "Failed: no query passed the checks after "
+                                           f"{1 + config.MAX_SQL_RETRIES} attempts."}
+
+
+def answer(question: str, llm: LLM, sandbox, catalog, runs_dir=config.RUNS, label: str = "") -> dict:
+    """Run one question end to end and write its log. Returns the final event plus the log path."""
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    run_id = f"{stamp}-{label or hashlib.sha256(question.encode()).hexdigest()[:6]}"
+    log = RunLog(run_id, runs_dir)
+    log.event("run_start", question=question, outcome_sentence=config.OUTCOME, snapshot=catalog.snapshot,
+              provider=llm.provider, model=llm.model, mode="steps", prompts=PROMPT_VERSION, code=code_version(),
+              replay=llm.recording is not None)
+    try:
+        final = _steps(question, llm, sandbox, catalog, log)
+    except Exception as error:  # a run always ends with a final event, even when something breaks
+        log.event("error", error=f"{type(error).__name__}: {error}")
+        final = {"outcome": "failed", "answer": f"Failed: {type(error).__name__}: {error}"}
+    final = log.event("final", **final)
+    finish(log, final["outcome"])
+    return {**final, "log": str(log.path)}
+
+
+def finish(log: RunLog, outcome: str) -> None:
+    """Totals for the run, counted from the events already written."""
+    calls = [e for e in log.records if e["kind"] == "model_call"]
+    log.event("run_end", outcome=outcome, total_ms=log.records[-1]["ms"],
+              model_calls=len(calls), tool_calls=sum(e["kind"] == "tool_call" for e in log.records),
+              input_tokens=sum(e["input_tokens"] for e in calls), output_tokens=sum(e["output_tokens"] for e in calls),
+              retries=sum(e["kind"] == "model_retry" for e in log.records),
+              failed_checks=sum(e["kind"] == "gate" and not e["passed"] for e in log.records))
+    log.close()

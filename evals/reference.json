@@ -1,0 +1,1024 @@
+{
+ "q01": [
+  {
+   "columns": [
+    "d_year",
+    "brand_id",
+    "brand",
+    "sum_agg"
+   ],
+   "rows": [
+    [
+     1998,
+     3001001,
+     "amalgexporti #1",
+     "38560.27"
+    ],
+    [
+     1998,
+     6004008,
+     "edu packcorp #8",
+     "11667.80"
+    ],
+    [
+     1998,
+     1004001,
+     "edu packamalg #1",
+     "3020.22"
+    ],
+    [
+     1999,
+     1004001,
+     "edu packamalg #1",
+     "19981.12"
+    ],
+    [
+     1999,
+     3001001,
+     "amalgexporti #1",
+     "8173.56"
+    ],
+    [
+     1999,
+     6004008,
+     "edu packcorp #8",
+     "4250.61"
+    ],
+    [
+     2000,
+     3001001,
+     "amalgexporti #1",
+     "25559.82"
+    ],
+    [
+     2000,
+     6004008,
+     "edu packcorp #8",
+     "17804.40"
+    ],
+    [
+     2000,
+     1004001,
+     "edu packamalg #1",
+     "7582.15"
+    ],
+    [
+     2001,
+     6004008,
+     "edu packcorp #8",
+     "33106.75"
+    ],
+    [
+     2001,
+     3001001,
+     "importoscholar #2",
+     "21055.24"
+    ],
+    [
+     2001,
+     1004001,
+     "exportiexporti #2",
+     "15624.33"
+    ],
+    [
+     2002,
+     3001001,
+     "importoscholar #2",
+     "18162.32"
+    ],
+    [
+     2002,
+     1004001,
+     "exportiexporti #2",
+     "14563.05"
+    ],
+    [
+     2002,
+     6004008,
+     "edu packcorp #8",
+     "8280.14"
+    ]
+   ]
+  }
+ ],
+ "q02": [
+  {
+   "columns": [
+    "ca_zip",
+    "sum(cs_sales_price)"
+   ],
+   "rows": [
+    [
+     null,
+     "426.82"
+    ],
+    [
+     "30169",
+     "898.03"
+    ],
+    [
+     "30191",
+     "209.59"
+    ],
+    [
+     "30411",
+     "710.40"
+    ],
+    [
+     "30534",
+     "633.94"
+    ],
+    [
+     "31289",
+     "842.40"
+    ],
+    [
+     "33003",
+     "399.08"
+    ],
+    [
+     "33394",
+     "429.57"
+    ],
+    [
+     "33683",
+     "559.83"
+    ],
+    [
+     "34289",
+     "515.18"
+    ],
+    [
+     "36060",
+     "718.60"
+    ],
+    [
+     "36867",
+     "543.59"
+    ],
+    [
+     "36871",
+     "174.74"
+    ],
+    [
+     "36909",
+     "352.56"
+    ],
+    [
+     "37057",
+     "580.92"
+    ],
+    [
+     "38222",
+     "1238.31"
+    ],
+    [
+     "38252",
+     "731.72"
+    ],
+    [
+     "38371",
+     "466.35"
+    ],
+    [
+     "39237",
+     "442.51"
+    ],
+    [
+     "39454",
+     "151.16"
+    ],
+    [
+     "39843",
+     "623.97"
+    ],
+    [
+     "90162",
+     "376.95"
+    ],
+    [
+     "90411",
+     "455.16"
+    ],
+    [
+     "91904",
+     "200.66"
+    ],
+    [
+     "92808",
+     "954.46"
+    ],
+    [
+     "94212",
+     "167.48"
+    ],
+    [
+     "94854",
+     "226.98"
+    ],
+    [
+     "95752",
+     "499.55"
+    ],
+    [
+     "98014",
+     "404.64"
+    ],
+    [
+     "98877",
+     "557.73"
+    ],
+    [
+     "98883",
+     "754.74"
+    ],
+    [
+     "99391",
+     "108.34"
+    ],
+    [
+     "99843",
+     "510.29"
+    ]
+   ]
+  }
+ ],
+ "q03": [
+  {
+   "columns": [
+    "brand_id",
+    "brand",
+    "i_manufact_id",
+    "i_manufact",
+    "ext_price"
+   ],
+   "rows": [
+    [
+     3002002,
+     "importoexporti #2",
+     597,
+     "ationn stanti",
+     "25819.63"
+    ],
+    [
+     6011004,
+     "amalgbrand #4",
+     9,
+     "n st",
+     "24201.36"
+    ],
+    [
+     1002002,
+     "importoamalg #2",
+     489,
+     "n steingese",
+     "19193.78"
+    ],
+    [
+     3001002,
+     "amalgexporti #2",
+     448,
+     "eingeseese",
+     "18517.11"
+    ],
+    [
+     10009003,
+     "maxiunivamalg #3",
+     389,
+     "n steingpri",
+     "13578.18"
+    ],
+    [
+     1002002,
+     "importoamalg #2",
+     50,
+     "baranti",
+     "11385.93"
+    ],
+    [
+     8016009,
+     "corpmaxi #9",
+     734,
+     "esepriation",
+     "11309.40"
+    ],
+    [
+     3004001,
+     "edu packexporti #1",
+     119,
+     "n stoughtought",
+     "10965.29"
+    ],
+    [
+     4003001,
+     "exportiedu pack #1",
+     659,
+     "n stantically",
+     "9461.77"
+    ],
+    [
+     9002011,
+     "importomaxi #11",
+     606,
+     "callybarcally",
+     "8392.71"
+    ]
+   ]
+  }
+ ],
+ "q04": [
+  {
+   "columns": [
+    "d_year",
+    "i_category_id",
+    "i_category",
+    "sum(ss_ext_sales_price)"
+   ],
+   "rows": [
+    [
+     2000,
+     7,
+     "Home",
+     "88108.75"
+    ],
+    [
+     2000,
+     1,
+     "Women",
+     "64250.72"
+    ],
+    [
+     2000,
+     10,
+     "Electronics",
+     "45264.77"
+    ],
+    [
+     2000,
+     4,
+     "Shoes",
+     "25963.49"
+    ]
+   ]
+  }
+ ],
+ "q05": [
+  {
+   "columns": [
+    "s_store_name",
+    "s_store_id",
+    "sun_sales",
+    "mon_sales",
+    "tue_sales",
+    "wed_sales",
+    "thu_sales",
+    "fri_sales",
+    "sat_sales"
+   ],
+   "rows": [
+    [
+     "ought",
+     "AAAAAAAABAAAAAAA",
+     "323848.32",
+     "292912.65",
+     "269407.91",
+     "272376.41",
+     "278189.01",
+     "301674.32",
+     "301063.86"
+    ]
+   ]
+  }
+ ],
+ "q06": [
+  {
+   "columns": [
+    "sum(ss_quantity)"
+   ],
+   "rows": [
+    [
+     2339
+    ]
+   ]
+  }
+ ],
+ "q07": [
+  {
+   "columns": [
+    "brand_id",
+    "brand",
+    "ext_price"
+   ],
+   "rows": [
+    [
+     3003001,
+     "exportiexporti #1",
+     "46415.72"
+    ],
+    [
+     1001002,
+     "amalgamalg #2",
+     "40187.42"
+    ],
+    [
+     1001001,
+     "amalgamalg #1",
+     "35403.78"
+    ],
+    [
+     4001001,
+     "amalgedu pack #1",
+     "35040.52"
+    ],
+    [
+     2001001,
+     "amalgimporto #1",
+     "34463.78"
+    ],
+    [
+     9016003,
+     "corpunivamalg #3",
+     "33905.91"
+    ],
+    [
+     6015001,
+     "scholarbrand #1",
+     "33877.53"
+    ],
+    [
+     8006005,
+     "corpnameless #5",
+     "26330.29"
+    ],
+    [
+     10014016,
+     "edu packamalgamalg #16",
+     "21554.69"
+    ],
+    [
+     3004001,
+     "edu packexporti #1",
+     "20791.92"
+    ],
+    [
+     4003001,
+     "exportiedu pack #1",
+     "20244.22"
+    ],
+    [
+     5002001,
+     "importoscholar #1",
+     "20160.84"
+    ],
+    [
+     10015011,
+     "scholaramalgamalg #11",
+     "19011.61"
+    ],
+    [
+     4002001,
+     "importoedu pack #1",
+     "17293.59"
+    ],
+    [
+     1002001,
+     "importoamalg #1",
+     "16742.95"
+    ],
+    [
+     5001001,
+     "amalgscholar #1",
+     "15322.95"
+    ],
+    [
+     3002001,
+     "importoexporti #1",
+     "15093.28"
+    ],
+    [
+     2001002,
+     "amalgimporto #2",
+     "13862.59"
+    ],
+    [
+     5004001,
+     "edu packscholar #1",
+     "10442.53"
+    ],
+    [
+     6005003,
+     "scholarcorp #3",
+     "9377.53"
+    ]
+   ]
+  }
+ ],
+ "q08": [
+  {
+   "columns": [
+    "state",
+    "cnt"
+   ],
+   "rows": [
+    [
+     "GA",
+     10
+    ],
+    [
+     "KS",
+     10
+    ],
+    [
+     "NE",
+     10
+    ],
+    [
+     "TN",
+     10
+    ],
+    [
+     "MN",
+     11
+    ],
+    [
+     "MS",
+     11
+    ],
+    [
+     "IL",
+     12
+    ],
+    [
+     "KY",
+     15
+    ],
+    [
+     "IN",
+     18
+    ],
+    [
+     "OH",
+     19
+    ],
+    [
+     "VA",
+     22
+    ],
+    [
+     "TX",
+     23
+    ]
+   ]
+  }
+ ],
+ "q09": [
+  {
+   "columns": [
+    "customer_id",
+    "customername"
+   ],
+   "rows": [
+    [
+     "AAAAAAAADMAAAAAA",
+     "Terrell, Deborah"
+    ],
+    [
+     "AAAAAAAAECPAAAAA",
+     "Arellano, Kareem"
+    ],
+    [
+     "AAAAAAAAGGGBAAAA",
+     "Werner, Timothy"
+    ],
+    [
+     "AAAAAAAAKMACAAAA",
+     "Leon, Roberta"
+    ]
+   ]
+  }
+ ],
+ "q10": [
+  {
+   "columns": [
+    "store_only",
+    "catalog_only",
+    "store_and_catalog"
+   ],
+   "rows": [
+    [
+     54152,
+     28202,
+     165
+    ]
+   ]
+  }
+ ],
+ "q11": [
+  {
+   "columns": [
+    "store_receipts"
+   ],
+   "rows": [
+    [
+     24000
+    ]
+   ]
+  }
+ ],
+ "q12": [
+  {
+   "columns": [
+    "max_line_net_profit"
+   ],
+   "rows": [
+    [
+     "17476.20"
+    ]
+   ]
+  }
+ ],
+ "q13": [
+  {
+   "columns": [
+    "total_ext_sales_price"
+   ],
+   "rows": [
+    [
+     "526778604.61"
+    ]
+   ]
+  }
+ ],
+ "q14": [
+  {
+   "columns": [
+    "ext_sales_price"
+   ],
+   "rows": [
+    [
+     "1989031.68"
+    ]
+   ]
+  }
+ ],
+ "q15": [
+  {
+   "columns": [
+    "lines_shipped_ups"
+   ],
+   "rows": [
+    [
+     7128
+    ]
+   ]
+  }
+ ],
+ "q16": [
+  {
+   "columns": [
+    "net_paid_tx"
+   ],
+   "rows": [
+    [
+     "12549361.15"
+    ]
+   ]
+  }
+ ],
+ "q17": [
+  {
+   "columns": [
+    "units"
+   ],
+   "rows": [
+    [
+     75289
+    ]
+   ]
+  }
+ ],
+ "q18": [
+  {
+   "columns": [
+    "i_category",
+    "net_paid"
+   ],
+   "rows": [
+    [
+     "Books",
+     "7362123.75"
+    ],
+    [
+     "Women",
+     "7079791.46"
+    ],
+    [
+     "Music",
+     "6982196.13"
+    ]
+   ]
+  }
+ ],
+ "q19": [
+  {
+   "columns": [
+    "c_customer_id",
+    "c_first_name",
+    "c_last_name",
+    "net_paid"
+   ],
+   "rows": [
+    [
+     "AAAAAAAABDCCAAAA",
+     "Bruce",
+     "Packer",
+     "113804.44"
+    ],
+    [
+     "AAAAAAAAIIIBAAAA",
+     "Tina",
+     "Markham",
+     "104656.33"
+    ],
+    [
+     "AAAAAAAAIIDBAAAA",
+     "Kyle",
+     "Rosenberg",
+     "98872.92"
+    ],
+    [
+     "AAAAAAAAHBCAAAAA",
+     "Vera",
+     "Prewitt",
+     "97869.45"
+    ],
+    [
+     "AAAAAAAAMCIBAAAA",
+     "William",
+     "Conger",
+     "91300.48"
+    ],
+    [
+     "AAAAAAAAHAEAAAAA",
+     "April",
+     "Logan",
+     "90243.87"
+    ],
+    [
+     "AAAAAAAAAGABAAAA",
+     "John",
+     "Mackey",
+     "88938.73"
+    ],
+    [
+     "AAAAAAAALKJBAAAA",
+     "Jeremy",
+     "Black",
+     "88197.88"
+    ],
+    [
+     "AAAAAAAAOIEBAAAA",
+     "Janet",
+     "Mcrae",
+     "85085.09"
+    ],
+    [
+     "AAAAAAAAANDAAAAA",
+     "Marjorie",
+     "Beatty",
+     "84500.25"
+    ]
+   ]
+  }
+ ],
+ "q20": [
+  {
+   "columns": [
+    "i_category",
+    "ext_sales_price"
+   ],
+   "rows": [
+    [
+     "Shoes",
+     "8881332.22"
+    ],
+    [
+     "Music",
+     "10925946.15"
+    ],
+    [
+     null,
+     "340822.53"
+    ],
+    [
+     "Children",
+     "9244541.13"
+    ],
+    [
+     "Sports",
+     "9798982.55"
+    ],
+    [
+     "Books",
+     "11820792.89"
+    ],
+    [
+     "Men",
+     "11001119.24"
+    ],
+    [
+     "Jewelry",
+     "10736247.79"
+    ],
+    [
+     "Home",
+     "9362202.02"
+    ],
+    [
+     "Women",
+     "10805821.39"
+    ],
+    [
+     "Electronics",
+     "10729848.28"
+    ]
+   ]
+  }
+ ],
+ "q21": [
+  {
+   "columns": [
+    "ca_state",
+    "customers"
+   ],
+   "rows": [
+    [
+     "TX",
+     732
+    ],
+    [
+     "GA",
+     513
+    ],
+    [
+     "VA",
+     453
+    ],
+    [
+     "KS",
+     427
+    ],
+    [
+     "KY",
+     414
+    ]
+   ]
+  }
+ ],
+ "q22": [
+  {
+   "columns": [
+    "ext_sales_price"
+   ],
+   "rows": [
+    [
+     "103647656.19"
+    ]
+   ]
+  }
+ ],
+ "q23": [
+  {
+   "columns": [
+    "units"
+   ],
+   "rows": [
+    [
+     632976
+    ]
+   ]
+  }
+ ],
+ "q24": [
+  {
+   "columns": [
+    "month",
+    "units"
+   ],
+   "rows": [
+    [
+     10,
+     164122
+    ],
+    [
+     11,
+     229070
+    ],
+    [
+     12,
+     239784
+    ]
+   ]
+  }
+ ],
+ "q25": [
+  {
+   "columns": [
+    "ext_sales_price"
+   ],
+   "rows": [
+    [
+     "10278663.77"
+    ]
+   ]
+  },
+  {
+   "columns": [
+    "ext_sales_price"
+   ],
+   "rows": [
+    [
+     "9902103.40"
+    ]
+   ]
+  }
+ ],
+ "q26": [
+  {
+   "columns": [
+    "customers"
+   ],
+   "rows": [
+    [
+     274
+    ]
+   ]
+  }
+ ],
+ "q27": [
+  {
+   "columns": [
+    "preferred_customers"
+   ],
+   "rows": [
+    [
+     4759
+    ]
+   ]
+  }
+ ],
+ "q28": [
+  {
+   "columns": [
+    "return_amount"
+   ],
+   "rows": [
+    [
+     "5255778.96"
+    ]
+   ]
+  }
+ ],
+ "q29": [
+  {
+   "columns": [
+    "r_reason_desc",
+    "returns"
+   ],
+   "rows": [
+    [
+     "Not the product that was ordred",
+     2067
+    ]
+   ]
+  }
+ ],
+ "q30": [
+  {
+   "columns": [
+    "channel",
+    "ext_sales_price"
+   ],
+   "rows": [
+    [
+     "store",
+     "102038128.86"
+    ],
+    [
+     "catalog",
+     "71290490.83"
+    ],
+    [
+     "web",
+     "36678157.62"
+    ]
+   ]
+  }
+ ],
+ "q31": [],
+ "q32": [],
+ "q33": [],
+ "q34": [],
+ "q35": [],
+ "q36": []
+}

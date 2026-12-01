@@ -1,0 +1,77 @@
+"""Runs the agent on the fixed question set and scores every answer against the reference answers.
+
+    python -m evals.run --name phase1            all 36 questions, logs in runs/phase1/
+    python -m evals.run --name try --ids q13,q22
+
+Runs go in parallel, one thread per run. Each thread owns its own query process and its own log file.
+The model client is shared; it hands out API keys under a lock.
+"""
+import argparse
+import collections
+import json
+import threading
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+from agent import config, runlog
+from agent.engine import Sandbox
+from agent.lake import Catalog
+from agent.llm import LLM
+
+from . import score
+
+HERE = Path(__file__).resolve().parent
+
+
+def load_questions(ids=None) -> list:
+    questions = [json.loads(l) for l in (HERE / "questions.jsonl").read_text(encoding="utf-8").splitlines()]
+    return [q for q in questions if not ids or q["id"] in ids]
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--name", required=True, help="folder under runs/ for this batch")
+    parser.add_argument("--ids", default="", help="comma-separated question ids; default all")
+    parser.add_argument("--provider", default="groq", choices=list(config.PROVIDERS))
+    parser.add_argument("--model", default=None)
+    parser.add_argument("--mode", default="steps", choices=["steps", "loop"])
+    parser.add_argument("--workers", type=int, default=4)
+    args = parser.parse_args()
+
+    if args.mode == "loop":
+        from agent.loop import answer
+    else:
+        from agent.workflow import answer
+    out = config.RUNS / args.name
+    reference = json.loads((HERE / "reference.json").read_text(encoding="utf-8"))
+    questions = load_questions(set(filter(None, args.ids.split(","))))
+    llm, catalog, local = LLM(args.provider, args.model), Catalog(), threading.local()
+
+    def one(q: dict) -> dict:
+        if not hasattr(local, "sandbox"):
+            local.sandbox = Sandbox()  # one query process per worker thread, never shared
+        final = answer(q["question"], llm, local.sandbox, catalog, out, label=q["id"])
+        end = runlog.read(final["log"])[-1]
+        result = {"columns": final.get("columns", []), "rows": final.get("rows", [])}
+        return {"id": q["id"], "set": q["set"], "category": q["category"], "expect": q["expect"],
+                "outcome": final["outcome"],
+                "verdict": score.verdict(q["expect"], final["outcome"], result, reference[q["id"]], q["ordered"]),
+                "total_ms": end["total_ms"], "model_calls": end["model_calls"], "input_tokens": end["input_tokens"],
+                "output_tokens": end["output_tokens"], "failed_checks": end["failed_checks"],
+                "log": Path(final["log"]).name}
+
+    with ThreadPoolExecutor(args.workers) as pool:
+        results = list(pool.map(one, questions))
+    (out / "results.jsonl").write_text("\n".join(json.dumps(r) for r in results) + "\n", encoding="utf-8")
+
+    counts = collections.Counter(r["verdict"] for r in results)
+    print(f"\n{args.name}: {len(results)} questions, {args.provider} / {llm.model}, mode {args.mode}")
+    for name in ("correct", "correct_refusal", "wrong", "needless_refusal", "answered_unanswerable", "failed"):
+        print(f"  {name:22s} {counts.get(name, 0):3d}   " + " ".join(r["id"] for r in results if r["verdict"] == name))
+    good = counts["correct"] + counts["correct_refusal"]
+    print(f"  outcome reached on {good} of {len(results)}; "
+          f"tokens in/out {sum(r['input_tokens'] for r in results)}/{sum(r['output_tokens'] for r in results)}")
+
+
+if __name__ == "__main__":
+    main()
