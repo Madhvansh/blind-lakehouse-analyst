@@ -1,0 +1,29 @@
+runs,id,what_went_wrong,what_the_log_shows
+set 1: round 1 final agent (final_r1 to r3),q20,right numbers under a label the agent invented,"three runs: the empty category shown as 'No Category', the reference keeps it empty"
+set 1: round 1 final agent (final_r1 to r3),q20,right numbers under a label the agent invented,second run
+set 1: round 1 final agent (final_r1 to r3),q20,right numbers under a label the agent invented,third run
+set 1: round 1 final agent (final_r1 to r3),q02,right numbers under a label the agent invented,"final_r2: the group with no ZIP code shown as 'No ZIP'"
+set 1: round 1 final agent (final_r1 to r3),q02,right numbers under a label the agent invented,"final_r3: shown as 'UNKNOWN'"
+set 1: round 1 final agent (final_r1 to r3),q30,right numbers under a label the agent invented,"final_r1: 'Store' where the reference says 'store'"
+set 1: round 1 final agent (final_r1 to r3),q02,quarter taken from month numbers not from the calendar's own quarter,"final_r1: d_moy IN (4,5,6); the calendar puts 1 April 2001 in quarter 1"
+set 1: round 1 final agent (final_r1 to r3),q28,'by return date' read as a request for one row per date,first run: 365 rows where one total was asked
+set 1: round 1 final agent (final_r1 to r3),q28,'by return date' read as a request for one row per date,second run
+set 1: round 1 final agent (final_r1 to r3),q28,'by return date' read as a request for one row per date,third run
+set 1: round 1 final agent (final_r1 to r3),q09,question can be read two ways,"official query 84 matches a return to a customer by profile alone; the agent also required the same customer; three runs"
+set 1: round 1 final agent (final_r1 to r3),q09,question can be read two ways,second run
+set 1: round 1 final agent (final_r1 to r3),q09,question can be read two ways,third run
+set 1: round 1 final agent (final_r1 to r3),q03,the address on the sale used where the customer's current address was asked,"final_r1: joined through ss_addr_sk; the customer table was not picked"
+set 1: round 1 final agent (final_r1 to r3),q06,a stored code or band the model could not spell,"final_r3: '4 yr', '4yr', then the guard gave up"
+set 2: round 1 final agent (set2_final_r1),s35,my guard rejected a value that was right,"s_state = 'CA' rejected; the model dropped the condition; 275,460 answered where 0 is right"
+set 2: round 1 final agent (set2_final_r1),s10,my guard rejected a value that was right,"p_channel_email = 'Y' rejected; the rewrite matched nothing"
+set 2: round 1 final agent (set2_final_r1),s08,my error cleaner hid the engine's words from the model,"'Did you mean '<hidden>'?' three times, then failed"
+set 2: round 1 final agent (set2_final_r1),s11,my error cleaner hid the engine's words from the model,"'Invalid function '<hidden>'', then failed"
+set 2: round 1 final agent (set2_final_r1),s05,a stored code or band the model could not spell,"four guesses at a spend band, then an unknown function, then failed"
+set 2: round 1 final agent (set2_final_r1),s29,a stored code or band the model could not spell,"cast a text band to a number three times, then failed"
+set 2: round 1 final agent (set2_final_r1),s18,a table that keeps earlier records read as one row per thing,"1,800 item records counted as products; 900 is right"
+set 2: round 1 final agent (set2_final_r1),s09,a table that keeps earlier records read as one row per thing,"colour filter applied to records, not to the products that own them"
+set 2: round 1 final agent (set2_final_r1),s17,a table that keeps earlier records read as one row per thing,"an extra validity-date filter the data does not need"
+set 2: round 1 final agent (set2_final_r1),s22,rows multiplied by a join that identifies a row of neither table,"a return matched to its sale by order number alone: 26.4M where 60.3M is right"
+set 2: round 1 final agent (set2_final_r1),s01,empty values counted or compared as if they were values,"an average made of a sum and a row count"
+set 2: round 1 final agent (set2_final_r1),s14,empty values counted or compared as if they were values,"customers with no name on file never match each other"
+set 2: round 1 final agent (set2_final_r1),s32,'by return date' read as a request for one row per date,"'by sale date': 120 rows where one total was asked"

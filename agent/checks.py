@@ -71,7 +71,7 @@ def review(sql: str, catalog, layer) -> list:
         found = scopes(sql, catalog)
     except sqlglot.errors.SqlglotError:
         return []
-    warnings, seen, history = [], set(), layer.data["history"]
+    warnings, seen, history, left_out = [], set(), layer.data["history"], []
 
     def warn(kind, text):
         if text not in seen:
@@ -89,8 +89,9 @@ def review(sql: str, catalog, layer) -> list:
                         or (pair["outer"] == "RIGHT" and pair["joined"] == table))
                 if not kept:
                     rows = round(catalog.tables[table]["rows"] * share)
-                    warn("rows_left_out", f"Left out: about {rows:,} rows of {table} ({share:.1%}) have no {column}; "
-                                          f"they match nothing in {other} and are not in this answer.")
+                    piece = f"about {rows:,} rows of {table} with no {column} ({share:.1%})"
+                    if piece not in left_out:
+                        left_out.append(piece)
         # rows multiplied: two tables linked on columns that identify a row of neither
         linked = {}
         for pair in scope["pairs"]:
@@ -124,4 +125,7 @@ def review(sql: str, catalog, layer) -> list:
                     warn("versions_counted",
                          f"Check this: {table} keeps earlier records ({h['rows']:,} rows for {h['entities']:,} "
                          f"distinct {h['id']}). This query counts records, not distinct {h['id']}.")
+    if left_out:  # one line, however many joins: this is said on most answers, so it stays short
+        warnings.append({"kind": "rows_left_out", "text": "Not in this answer, because their join key is empty: "
+                                                          + "; ".join(left_out) + "."})
     return warnings
