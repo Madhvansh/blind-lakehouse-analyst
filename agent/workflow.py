@@ -1,11 +1,16 @@
 """The agent: six fixed steps with a check after each. Only steps 1 and 3 call the model.
 
-  1 plan       model  reads the question and the table list; picks tables or says "cannot answer"
-  2 look up    code   fetches the column cards of the picked tables from the catalog
-  3 write SQL  model  writes one SELECT from the question, the plan and the cards
-  4 check      code   the engine plans the query read-only; a failure goes back to step 3 as a complaint
-  5 run        code   runs the query, then runs it again and compares the two results
-  6 answer     code   formats the result. No model call here: the model never sees a row or a result.
+  1 pick tables  model  reads the question and the table list; picks tables or says "cannot answer"
+  2 look up      code   fetches the column cards of the picked tables from the catalog
+  3 plan + SQL   model  with the columns in view, states a plan and writes one SELECT
+  4 check        code   the engine plans the query read-only; a failure goes back to step 3 as a complaint
+  5 run          code   runs the query, then runs it again and compares the two results
+  6 answer       code   formats the result. No model call here: the model never sees a row or a result.
+
+In Phase 1 the plan was written in step 1, before any column had been looked up. The logs showed 30 of 59
+plans naming real columns they had never been sent (recited from the public benchmark) and 59 names that do
+not exist; the query writer then followed those plans (a store's manager where the item's was meant).
+The plan now comes after the lookup, so it can only be made from what was retrieved.
 """
 import datetime
 import hashlib
@@ -17,9 +22,9 @@ from . import config
 from .llm import LLM, parse_json
 from .runlog import RunLog
 
-PLAN_PROMPT = (config.PROMPTS / "plan.txt").read_text(encoding="utf-8")
+PICK_PROMPT = (config.PROMPTS / "pick_tables.txt").read_text(encoding="utf-8")
 WRITE_PROMPT = (config.PROMPTS / "write_sql.txt").read_text(encoding="utf-8")
-PROMPT_VERSION = hashlib.sha256((PLAN_PROMPT + WRITE_PROMPT).encode()).hexdigest()[:8]
+PROMPT_VERSION = hashlib.sha256((PICK_PROMPT + WRITE_PROMPT).encode()).hexdigest()[:8]
 
 
 def _code_version() -> str:
@@ -73,42 +78,43 @@ def _tool(log, step: str, name: str, tool_input: dict, call):
 def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog) -> dict:
     ask = {"role": "user", "origin": "user", "text": "Question: " + question}
 
-    # 1 plan
-    parts = [{"role": "system", "origin": "static", "text": PLAN_PROMPT}, ask,
+    # 1 pick tables
+    parts = [{"role": "system", "origin": "static", "text": PICK_PROMPT}, ask,
              {"role": "user", "origin": "catalog", "text": "Tables:\n" + catalog.table_list()}]
-    plan = None
+    tables = None
     for _ in range(2):
-        plan = parse_json(llm.chat(log, "plan", parts))
-        if isinstance(plan, dict) and plan.get("answerable") is False:
-            log.event("plan", answerable=False, tables=[], reason=plan.get("reason", ""))
-            return {"outcome": "refused", "answer": "Cannot answer: " + str(plan.get("reason", "no reason given"))}
-        tables = plan.get("tables") if isinstance(plan, dict) else None
+        pick = parse_json(llm.chat(log, "pick_tables", parts))
+        if isinstance(pick, dict) and pick.get("answerable") is False:
+            log.event("plan", answerable=False, tables=[], reason=pick.get("reason", ""))
+            return {"outcome": "refused", "answer": "Cannot answer: " + str(pick.get("reason", "no reason given"))}
+        tables = pick.get("tables") if isinstance(pick, dict) else None
         unknown = [t for t in tables or [] if t not in catalog.tables]
         if tables and not unknown:
-            log.event("gate", step="plan", check="plan_names_real_tables", passed=True)
+            log.event("gate", step="pick_tables", check="picked_tables_exist", passed=True)
             break
         complaint = (f"These tables do not exist: {unknown}. Choose only from the list."
                      if unknown else "The reply was not the JSON form asked for.")
-        log.event("gate", step="plan", check="plan_names_real_tables", passed=False, complaint=complaint)
+        log.event("gate", step="pick_tables", check="picked_tables_exist", passed=False, complaint=complaint)
         parts = parts + [{"role": "user", "origin": "validator", "text": complaint}]
-        plan = None
-    if plan is None:
-        return {"outcome": "failed", "answer": "Failed: the model did not produce a usable plan."}
-    log.event("plan", answerable=True, tables=plan["tables"], approach=plan.get("approach", ""))
+        tables = None
+    if tables is None:
+        return {"outcome": "failed", "answer": "Failed: the model did not pick usable tables."}
 
     # 2 look up the columns of the picked tables
-    cards = _tool(log, "lookup", "catalog_lookup", {"tables": plan["tables"]}, lambda: catalog.cards(plan["tables"]))
+    cards = _tool(log, "lookup", "catalog_lookup", {"tables": tables}, lambda: catalog.cards(tables))
 
-    # 3 write SQL, 4 check, 5 run. A failed check sends the complaint back to step 3.
+    # 3 plan + SQL, 4 check, 5 run. A failed check sends the complaint back to step 3.
     parts = [{"role": "system", "origin": "static", "text": WRITE_PROMPT}, ask,
-             {"role": "user", "origin": "model", "text": "Plan: " + str(plan.get("approach", ""))},
              {"role": "user", "origin": "catalog", "text": "Columns:\n" + cards}]
     names = catalog.names()
     for attempt in range(1 + config.MAX_SQL_RETRIES):
         draft = parse_json(llm.chat(log, "write_sql", parts))
         sql = draft.get("sql") if isinstance(draft, dict) else None
+        if isinstance(draft, dict):
+            log.event("plan", answerable=sql is not None, tables=tables, approach=str(draft.get("plan", "")),
+                      attempt=attempt + 1)
         if isinstance(draft, dict) and "sql" in draft and sql is None:
-            return {"outcome": "refused", "answer": "Cannot answer: " + str(draft.get("note", "no reason given"))}
+            return {"outcome": "refused", "answer": "Cannot answer: " + str(draft.get("plan", "no reason given"))}
         if not isinstance(sql, str) or not sql.strip():
             complaint, sql = "The reply was not the JSON form asked for.", ""
             log.event("gate", step="write_sql", check="reply_has_sql", passed=False, complaint=complaint)
@@ -124,8 +130,7 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog) -> dict:
                     log.event("gate", step="run", check="second_run_gives_same_result", passed=same)
                     return {"outcome": "answered", "answer": render_answer(result), "sql": sql,
                             "columns": result["columns"], "rows": result["rows"], "row_count": result["row_count"],
-                            "fingerprint": result["fingerprint"], "second_run_same": same,
-                            "note": draft.get("note", "")}
+                            "fingerprint": result["fingerprint"], "second_run_same": same}
                 complaint = "The query failed while running: " + clean_error(result["error"], sql, names)
                 log.event("gate", step="run", check="query_runs", passed=False, complaint=complaint)
             else:
