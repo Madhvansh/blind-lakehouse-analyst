@@ -18,6 +18,7 @@ PHASE1 = ["phase1", "phase1_4keys"]
 BASE, PLAN, GUARD = (["base_r1", "base_r2", "base_r3"], ["plan_r1", "plan_r2", "plan_r3"],
                      ["guard_r1", "guard_r2", "guard_r3"])
 LOOP, SHOWN = ["loop_r1", "loop_r2", "loop_r3"], ["values_shown_r1", "values_shown_r2", "values_shown_r3"]
+SMALL = ["small_model_r1", "small_model_r2", "small_model_r3"]
 
 SECTIONS = [
     ("1. The same command on one free key: Phase 1, after the rate-limit fix, final Phase 2 code",
@@ -34,7 +35,7 @@ SECTIONS = [
      "script", guessed_values.main, PHASE1),
     ("7. The same check after the plan fix and before the guard", "script", guessed_values.main, PLAN),
     ("8. Versions compared, three runs of 36 questions each, same model on the paid route",
-     "sql", "10_versions_compared.sql", BASE + PLAN + GUARD + LOOP + SHOWN),
+     "sql", "10_versions_compared.sql", BASE + PLAN + GUARD + LOOP + SHOWN + SMALL),
     ("9. Question by question: what each change fixed and what it broke",
      "sql", "09_question_by_question.sql", BASE + PLAN + GUARD),
     ("10. Final agent by kind of question (three runs)", "sql", "11_by_question_set.sql", GUARD),

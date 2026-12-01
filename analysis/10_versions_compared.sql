@@ -1,11 +1,13 @@
 -- Each version over its three runs of 36 questions (108 runs): outcome and cost per question.
 -- base = Phase 1 behaviour, plan = plan after lookup, guard = plus the text-value guard,
--- loop = one model picking tools freely, values_shown = experiment that sends stored values to the model.
+-- loop = one model picking tools freely, values_shown = experiment that sends stored values to the model,
+-- small_model = the shipped agent on gpt-oss-20b instead of gpt-oss-120b.
 SELECT CASE WHEN batch LIKE 'base%' THEN '1 phase 1 steps'
             WHEN batch LIKE 'plan%' THEN '2 plan after lookup'
             WHEN batch LIKE 'guard%' THEN '3 plus text-value guard'
             WHEN batch LIKE 'loop%' THEN '4 free tool loop'
-            ELSE '5 values shown (experiment)' END                                  AS version,
+            WHEN batch LIKE 'values%' THEN '5 values shown (experiment)'
+            ELSE '6 shipped agent, smaller model gpt-oss-20b' END                                  AS version,
        count(*)                                                                    AS runs,
        sum(CASE WHEN verdict IN ('correct', 'correct_refusal') THEN 1 ELSE 0 END)  AS reached,
        sum(CASE WHEN verdict = 'wrong' THEN 1 ELSE 0 END)                          AS wrong,

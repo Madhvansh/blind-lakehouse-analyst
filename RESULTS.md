@@ -112,14 +112,15 @@ plan_r3 q26  correct  answered: 'tn_customer_count = 274'
 ## 8. Versions compared, three runs of 36 questions each, same model on the paid route
 
 ```
--- analysis/10_versions_compared.sql over base_r1, base_r2, base_r3, plan_r1, plan_r2, plan_r3, guard_r1, guard_r2, guard_r3, loop_r1, loop_r2, loop_r3, values_shown_r1, values_shown_r2, values_shown_r3
-version                      runs  reached  wrong  needless_refusal  failed  model_calls_per_question  input_tokens_per_question  output_tokens_per_question
----------------------------  ----  -------  -----  ----------------  ------  ------------------------  -------------------------  --------------------------
-1 phase 1 steps              108   82       23     3                 0       1.87                      2063.0                     732.0                     
-2 plan after lookup          108   84       24     0                 0       1.83                      2000.0                     590.0                     
-3 plus text-value guard      108   90       18     0                 0       1.92                      2161.0                     627.0                     
-4 free tool loop             108   64       20     18                6       4.35                      4533.0                     998.0                     
-5 values shown (experiment)  108   95       13     0                 0       1.89                      2276.0                     629.0                     
+-- analysis/10_versions_compared.sql over base_r1, base_r2, base_r3, plan_r1, plan_r2, plan_r3, guard_r1, guard_r2, guard_r3, loop_r1, loop_r2, loop_r3, values_shown_r1, values_shown_r2, values_shown_r3, small_model_r1, small_model_r2, small_model_r3
+version                                     runs  reached  wrong  needless_refusal  failed  model_calls_per_question  input_tokens_per_question  output_tokens_per_question
+------------------------------------------  ----  -------  -----  ----------------  ------  ------------------------  -------------------------  --------------------------
+1 phase 1 steps                             108   82       23     3                 0       1.87                      2063.0                     732.0                     
+2 plan after lookup                         108   84       24     0                 0       1.83                      2000.0                     590.0                     
+3 plus text-value guard                     108   90       18     0                 0       1.92                      2161.0                     627.0                     
+4 free tool loop                            108   64       20     18                6       4.35                      4533.0                     998.0                     
+5 values shown (experiment)                 108   95       13     0                 0       1.89                      2276.0                     629.0                     
+6 shipped agent, smaller model gpt-oss-20b  108   74       28     2                 3       1.85                      2069.0                     1247.0                    
 ```
 
 ## 9. Question by question: what each change fixed and what it broke

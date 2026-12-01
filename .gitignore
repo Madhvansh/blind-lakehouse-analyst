@@ -5,3 +5,4 @@ __pycache__/
 lake/
 .spend.json
 .pytest_cache/
+runs/demo_replay/
