@@ -185,7 +185,8 @@ class LLM:
                 if usage.get("cost"):
                     _add_spend(float(usage["cost"]))
                 return text
-            detail = reply.text[:300] if reply is not None else ""
+            # The provider's error text names the account's organization id. That is not for the log.
+            detail = re.sub(r"org_[A-Za-z0-9]+", "org_<masked>", reply.text[:300]) if reply is not None else ""
             if attempt == config.MODEL_ATTEMPTS or status in (401, 403, 404, 413):
                 log.event("model_error", step=step, status=status, attempt=attempt, detail=detail, request=parts)
                 raise RuntimeError(f"model call failed with status {status}: {detail[:120]}")
