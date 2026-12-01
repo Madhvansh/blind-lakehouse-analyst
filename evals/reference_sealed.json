@@ -1,0 +1,1373 @@
+{
+ "z01": [
+  {
+   "columns": [
+    "customer_id",
+    "customer_first_name",
+    "customer_last_name",
+    "customer_preferred_cust_flag"
+   ],
+   "rows": [
+    [
+     "AAAAAAAAKJHBAAAA",
+     "Roderick",
+     "Ballard",
+     "N"
+    ]
+   ]
+  }
+ ],
+ "z02": [
+  {
+   "columns": [
+    "customer_id",
+    "customer_first_name",
+    "customer_last_name",
+    "customer_preferred_cust_flag"
+   ],
+   "rows": [
+    [
+     "AAAAAAAAAPFCAAAA",
+     "Lucy",
+     "Smith",
+     "N"
+    ],
+    [
+     "AAAAAAAAFNMBAAAA",
+     "Shawnna",
+     "Freeland",
+     "Y"
+    ],
+    [
+     "AAAAAAAAKJHBAAAA",
+     "Roderick",
+     "Ballard",
+     "N"
+    ],
+    [
+     "AAAAAAAALFNAAAAA",
+     "David",
+     "Gonzalez",
+     "N"
+    ],
+    [
+     "AAAAAAAAPKJAAAAA",
+     "Gloria",
+     "Schultz",
+     "Y"
+    ],
+    [
+     "AAAAAAAAPNBCAAAA",
+     "Ruth",
+     "Murray",
+     "Y"
+    ]
+   ]
+  }
+ ],
+ "z03": [
+  {
+   "columns": [
+    "avg1",
+    "avg2",
+    "avg3",
+    "sum(ss_ext_wholesale_cost)"
+   ],
+   "rows": [
+    [
+     60.0,
+     3583.075,
+     3392.125,
+     "6784.25"
+    ]
+   ]
+  }
+ ],
+ "z04": [
+  {
+   "columns": [
+    "count_star()"
+   ],
+   "rows": [
+    [
+     1
+    ]
+   ]
+  }
+ ],
+ "z05": [
+  {
+   "columns": [
+    "wsk1",
+    "isk1",
+    "dmoy1",
+    "mean1",
+    "cov1",
+    "w_warehouse_sk",
+    "i_item_sk",
+    "d_moy",
+    "mean",
+    "cov"
+   ],
+   "rows": [
+    [
+     1,
+     65,
+     1,
+     329.25,
+     1.292295365,
+     1,
+     65,
+     2,
+     186.0,
+     1.382894917
+    ],
+    [
+     1,
+     695,
+     1,
+     214.0,
+     1.019427269,
+     1,
+     695,
+     2,
+     333.0,
+     1.336402693
+    ],
+    [
+     1,
+     765,
+     1,
+     289.75,
+     1.212987105,
+     1,
+     765,
+     2,
+     429.0,
+     1.176863034
+    ],
+    [
+     1,
+     945,
+     1,
+     304.0,
+     1.072576936,
+     1,
+     945,
+     2,
+     364.0,
+     1.309313106
+    ],
+    [
+     1,
+     1025,
+     1,
+     242.3333333,
+     1.205250947,
+     1,
+     1025,
+     2,
+     269.75,
+     1.308783172
+    ]
+   ]
+  },
+  {
+   "columns": [
+    "wsk1",
+    "isk1",
+    "mean1",
+    "cov1",
+    "mean",
+    "cov"
+   ],
+   "rows": [
+    [
+     1,
+     65,
+     329.25,
+     1.292295365,
+     186.0,
+     1.382894917
+    ],
+    [
+     1,
+     695,
+     214.0,
+     1.019427269,
+     333.0,
+     1.336402693
+    ],
+    [
+     1,
+     765,
+     289.75,
+     1.212987105,
+     429.0,
+     1.176863034
+    ],
+    [
+     1,
+     945,
+     304.0,
+     1.072576936,
+     364.0,
+     1.309313106
+    ],
+    [
+     1,
+     1025,
+     242.3333333,
+     1.205250947,
+     269.75,
+     1.308783172
+    ]
+   ]
+  }
+ ],
+ "z06": [
+  {
+   "columns": [
+    "d_year",
+    "brand_id",
+    "brand",
+    "ext_price"
+   ],
+   "rows": [
+    [
+     2000,
+     7008004,
+     "namelessbrand #4",
+     "41961.92"
+    ],
+    [
+     2000,
+     1002002,
+     "importoamalg #2",
+     "36934.16"
+    ],
+    [
+     2000,
+     7008009,
+     "namelessbrand #9",
+     "34097.24"
+    ],
+    [
+     2000,
+     4004001,
+     "edu packedu pack #1",
+     "25963.49"
+    ],
+    [
+     2000,
+     10010013,
+     "univamalgamalg #13",
+     "16766.46"
+    ],
+    [
+     2000,
+     7006007,
+     "edu packamalg #2",
+     "14666.44"
+    ],
+    [
+     2000,
+     1001002,
+     "amalgamalg #2",
+     "12650.12"
+    ],
+    [
+     2000,
+     10004004,
+     "edu packunivamalg #4",
+     "12321.96"
+    ],
+    [
+     2000,
+     7010004,
+     "univnameless #4",
+     "12049.59"
+    ],
+    [
+     2000,
+     10004005,
+     "importounivamalg #6",
+     "8849.52"
+    ],
+    [
+     2000,
+     5001001,
+     "brandunivamalg #11",
+     "7326.83"
+    ]
+   ]
+  }
+ ],
+ "z07": [
+  {
+   "columns": [
+    "c_last_name",
+    "c_first_name",
+    "c_salutation",
+    "c_preferred_cust_flag",
+    "ss_ticket_number",
+    "cnt"
+   ],
+   "rows": [
+    [
+     "Levy",
+     "Ronald",
+     "Sir",
+     "N",
+     1541,
+     5
+    ]
+   ]
+  }
+ ],
+ "z08": [
+  {
+   "columns": [
+    "c_customer_id",
+    "c_salutation",
+    "c_first_name",
+    "c_last_name",
+    "ca_street_number",
+    "ca_street_name",
+    "ca_street_type",
+    "ca_suite_number",
+    "ca_city",
+    "ca_county",
+    "ca_state",
+    "ca_zip",
+    "ca_country",
+    "ca_gmt_offset",
+    "ca_location_type",
+    "ctr_total_return"
+   ],
+   "rows": [
+    [
+     "AAAAAAAAACHAAAAA",
+     "Ms.",
+     "Naomi",
+     "Lee",
+     "473",
+     "15th ",
+     "Dr.",
+     "Suite 210",
+     "Spring Hill",
+     "Murray County",
+     "GA",
+     "36787",
+     "United States",
+     "-5.00",
+     "apartment",
+     "1740.17"
+    ],
+    [
+     "AAAAAAAAAGHAAAAA",
+     "Dr.",
+     "Larry",
+     "Olivas",
+     "251",
+     "Miller South",
+     "Wy",
+     "Suite 320",
+     "Shiloh",
+     "Mitchell County",
+     "GA",
+     "39275",
+     "United States",
+     "-5.00",
+     "condo",
+     "1813.93"
+    ],
+    [
+     "AAAAAAAABBBBAAAA",
+     "Miss",
+     "Ann",
+     "Fleming",
+     "7",
+     "Ridge 2nd",
+     "Road",
+     "Suite 490",
+     "Glendale",
+     "Jenkins County",
+     "GA",
+     "33951",
+     "United States",
+     "-5.00",
+     "condo",
+     "2627.96"
+    ],
+    [
+     "AAAAAAAABDACAAAA",
+     "Dr.",
+     "Wesley",
+     "Lee",
+     "793",
+     "Willow ",
+     "Way",
+     "Suite O",
+     "Glenwood",
+     "Lee County",
+     "GA",
+     "33511",
+     "United States",
+     "-5.00",
+     "apartment",
+     "2303.40"
+    ],
+    [
+     "AAAAAAAABFEBAAAA",
+     "Sir",
+     "Frances",
+     "Smith",
+     "140",
+     "3rd Park",
+     "Ct.",
+     "Suite 420",
+     null,
+     null,
+     "GA",
+     null,
+     null,
+     null,
+     "single family",
+     "1247.61"
+    ],
+    [
+     "AAAAAAAABHNBAAAA",
+     "Dr.",
+     "William",
+     "Walker",
+     "840",
+     "Meadow Main",
+     "Ave",
+     "Suite 220",
+     "Plainview",
+     "Dooly County",
+     "GA",
+     "33683",
+     "United States",
+     "-5.00",
+     "single family",
+     "1645.20"
+    ],
+    [
+     "AAAAAAAADKDBAAAA",
+     "Dr.",
+     "Edith",
+     "Ward",
+     "338",
+     "Lee Ninth",
+     "Ln",
+     "Suite 210",
+     "Woodland",
+     "Stephens County",
+     "GA",
+     "34854",
+     "United States",
+     "-5.00",
+     "single family",
+     "2924.86"
+    ],
+    [
+     "AAAAAAAAEALBAAAA",
+     "Miss",
+     "Carolyn",
+     "Ginn",
+     "914",
+     "Ash Lake",
+     "Cir.",
+     "Suite K",
+     "Berea",
+     "Oglethorpe County",
+     "GA",
+     "33804",
+     "United States",
+     "-5.00",
+     "apartment",
+     "2092.15"
+    ],
+    [
+     "AAAAAAAAEIGCAAAA",
+     "Miss",
+     "Clara",
+     "Farmer",
+     "736",
+     "Broadway Dogwood",
+     "Ln",
+     "Suite O",
+     "Bunker Hill",
+     "Troup County",
+     "GA",
+     "30150",
+     "United States",
+     "-5.00",
+     "apartment",
+     "3895.65"
+    ],
+    [
+     "AAAAAAAAFAFBAAAA",
+     "Ms.",
+     "Melissa",
+     "Robbins",
+     "377",
+     "Pine Broadway",
+     "Blvd",
+     "Suite 300",
+     "Clifton",
+     "Clay County",
+     "GA",
+     "38014",
+     "United States",
+     "-5.00",
+     "condo",
+     "3020.85"
+    ],
+    [
+     "AAAAAAAAFNMBAAAA",
+     "Dr.",
+     "Shawnna",
+     "Freeland",
+     "109",
+     "Cedar ",
+     "RD",
+     "Suite W",
+     "Edgewood",
+     "Randolph County",
+     "GA",
+     "30069",
+     "United States",
+     "-5.00",
+     "apartment",
+     "1846.00"
+    ],
+    [
+     "AAAAAAAAGGGBAAAA",
+     "Dr.",
+     "Timothy",
+     "Werner",
+     "983",
+     "Cedar Johnson",
+     "Cir.",
+     "Suite 360",
+     "Edgewood",
+     "Jenkins County",
+     "GA",
+     "30069",
+     "United States",
+     "-5.00",
+     "condo",
+     "4686.47"
+    ],
+    [
+     "AAAAAAAAGHABAAAA",
+     "Mrs.",
+     "Lina",
+     "Abbott",
+     "173",
+     "Woodland ",
+     "Road",
+     "Suite T",
+     "Bunker Hill",
+     "Candler County",
+     "GA",
+     "30150",
+     "United States",
+     "-5.00",
+     "apartment",
+     "3307.95"
+    ],
+    [
+     "AAAAAAAAGLLAAAAA",
+     "Mr.",
+     "Christian",
+     "Sexton",
+     "18",
+     "Hickory ",
+     "Circle",
+     "Suite 430",
+     "Pine Grove",
+     "Ware County",
+     "GA",
+     "34593",
+     "United States",
+     "-5.00",
+     "single family",
+     "2790.31"
+    ],
+    [
+     "AAAAAAAAHHCCAAAA",
+     "Mrs.",
+     "Dawn",
+     "Crabtree",
+     "292",
+     "Oak ",
+     "Boulevard",
+     "Suite U",
+     "Pleasant Grove",
+     "Warren County",
+     "GA",
+     "34136",
+     "United States",
+     "-5.00",
+     "condo",
+     "9254.66"
+    ],
+    [
+     "AAAAAAAAHKGAAAAA",
+     "Mr.",
+     "Brian",
+     "Smith",
+     "457",
+     "Park River",
+     "Street",
+     "Suite 170",
+     "Woodville",
+     "Dawson County",
+     "GA",
+     "34289",
+     "United States",
+     "-5.00",
+     "condo",
+     "7246.59"
+    ],
+    [
+     "AAAAAAAAIHGAAAAA",
+     "Dr.",
+     "Jack",
+     "Partin",
+     "377",
+     "Pine Broadway",
+     "Blvd",
+     "Suite 300",
+     "Clifton",
+     "Clay County",
+     "GA",
+     "38014",
+     "United States",
+     "-5.00",
+     "condo",
+     "4979.92"
+    ],
+    [
+     "AAAAAAAAJJDBAAAA",
+     "Miss",
+     "Tamara",
+     "Hadden",
+     "116",
+     "Washington Cherry",
+     "Street",
+     "Suite Y",
+     "Riceville",
+     "Colquitt County",
+     "GA",
+     "35867",
+     "United States",
+     "-5.00",
+     "apartment",
+     "13542.46"
+    ],
+    [
+     "AAAAAAAAJJNAAAAA",
+     "Dr.",
+     "Joseph",
+     "Ryder",
+     "578",
+     "Pine ",
+     "Pkwy",
+     "Suite 430",
+     "Ruth",
+     "Macon County",
+     "GA",
+     "30309",
+     "United States",
+     "-5.00",
+     "condo",
+     "6531.96"
+    ],
+    [
+     "AAAAAAAAKGCAAAAA",
+     "Sir",
+     "James",
+     "Mueller",
+     "545",
+     "Sixth ",
+     "RD",
+     "Suite U",
+     "Plainview",
+     "Long County",
+     "GA",
+     "33683",
+     "United States",
+     "-5.00",
+     "apartment",
+     "7929.26"
+    ],
+    [
+     "AAAAAAAAKOFCAAAA",
+     null,
+     "Lillie",
+     null,
+     "127",
+     "Williams 5th",
+     "Ave",
+     "Suite 280",
+     "Walnut Grove",
+     "Burke County",
+     "GA",
+     "37752",
+     "United States",
+     "-5.00",
+     "condo",
+     "1674.50"
+    ],
+    [
+     "AAAAAAAAKPIAAAAA",
+     "Mr.",
+     "Isiah",
+     "Langley",
+     "576",
+     "Church 9th",
+     "Lane",
+     "Suite C",
+     "Springdale",
+     "Camden County",
+     "GA",
+     "38883",
+     "United States",
+     "-5.00",
+     "apartment",
+     "2345.05"
+    ],
+    [
+     "AAAAAAAALAJBAAAA",
+     "Miss",
+     "Vicki",
+     null,
+     "353",
+     "Sixth ",
+     "Ln",
+     "Suite 410",
+     "Oak Ridge",
+     "Charlton County",
+     "GA",
+     "38371",
+     "United States",
+     "-5.00",
+     "condo",
+     "3990.14"
+    ],
+    [
+     "AAAAAAAALNBAAAAA",
+     "Mr.",
+     "Fletcher",
+     "Palmer",
+     "453",
+     "Davis Pine",
+     "Way",
+     "Suite 410",
+     "Wildwood",
+     "Peach County",
+     "GA",
+     "36871",
+     "United States",
+     "-5.00",
+     "condo",
+     "3919.93"
+    ],
+    [
+     "AAAAAAAALOACAAAA",
+     "Dr.",
+     "Margaret",
+     "Toscano",
+     "916",
+     "Cherry Elm",
+     "ST",
+     "Suite 110",
+     "Providence",
+     "Clay County",
+     "GA",
+     "36614",
+     "United States",
+     "-5.00",
+     "single family",
+     "4998.15"
+    ],
+    [
+     "AAAAAAAAMACAAAAA",
+     "Dr.",
+     "Sheldon",
+     "Hewitt",
+     "860",
+     "4th ",
+     "Boulevard",
+     "Suite 240",
+     "Clinton",
+     "Walker County",
+     "GA",
+     "38222",
+     "United States",
+     "-5.00",
+     "single family",
+     "5789.44"
+    ],
+    [
+     "AAAAAAAAMGHBAAAA",
+     "Dr.",
+     "Dale",
+     "Walker",
+     "709",
+     "Second ",
+     "Street",
+     "Suite 440",
+     "Westminster",
+     "DeKalb County",
+     "GA",
+     "36549",
+     "United States",
+     "-5.00",
+     "condo",
+     "2348.92"
+    ],
+    [
+     "AAAAAAAANJFAAAAA",
+     "Mrs.",
+     "Tina",
+     "Jordan",
+     "321",
+     "Pine Woodland",
+     "Avenue",
+     "Suite 40",
+     "Five Points",
+     "Spalding County",
+     "GA",
+     "36098",
+     "United States",
+     "-5.00",
+     "apartment",
+     "2644.71"
+    ],
+    [
+     "AAAAAAAAOMOAAAAA",
+     "Dr.",
+     "Joe",
+     "Mcnair",
+     "576",
+     "Church 9th",
+     "Lane",
+     "Suite C",
+     "Springdale",
+     "Camden County",
+     "GA",
+     "38883",
+     "United States",
+     "-5.00",
+     "apartment",
+     "4711.01"
+    ],
+    [
+     "AAAAAAAAOPDBAAAA",
+     "Dr.",
+     "Ivy",
+     "Melton",
+     "173",
+     "Woodland ",
+     "Road",
+     "Suite T",
+     "Bunker Hill",
+     "Candler County",
+     "GA",
+     "30150",
+     "United States",
+     "-5.00",
+     "apartment",
+     "3117.93"
+    ],
+    [
+     "AAAAAAAAPEEBAAAA",
+     "Sir",
+     "William",
+     "Thomas",
+     "188",
+     "9th ",
+     "Blvd",
+     "Suite 340",
+     "Summit",
+     "Dawson County",
+     "GA",
+     "30499",
+     "United States",
+     "-5.00",
+     "apartment",
+     "5352.96"
+    ],
+    [
+     "AAAAAAAAPHMAAAAA",
+     "Mr.",
+     "Michael",
+     "Proctor",
+     "249",
+     "Elm ",
+     "RD",
+     "Suite R",
+     "Georgetown",
+     "Crisp County",
+     "GA",
+     "37057",
+     "United States",
+     "-5.00",
+     "condo",
+     "4798.56"
+    ],
+    [
+     "AAAAAAAAPMLAAAAA",
+     "Mrs.",
+     "Barbara",
+     "Velasquez",
+     "536",
+     "Highland ",
+     "Avenue",
+     "Suite 20",
+     "Springdale",
+     "Irwin County",
+     "GA",
+     "38883",
+     "United States",
+     "-5.00",
+     "single family",
+     "12059.25"
+    ],
+    [
+     "AAAAAAAAPONBAAAA",
+     "Mr.",
+     "Michael",
+     "Leonard",
+     "430",
+     "Elm ",
+     "Lane",
+     "Suite 260",
+     "Greenfield",
+     "Lumpkin County",
+     "GA",
+     "35038",
+     "United States",
+     "-5.00",
+     "apartment",
+     "2285.31"
+    ]
+   ]
+  }
+ ],
+ "z09": [
+  {
+   "columns": [
+    "item_id",
+    "sr_item_qty",
+    "sr_dev",
+    "cr_item_qty",
+    "cr_dev",
+    "wr_item_qty",
+    "wr_dev",
+    "average"
+   ],
+   "rows": [
+    [
+     "AAAAAAAAGBAAAAAA",
+     7,
+     6.862745098,
+     21,
+     20.58823529,
+     6,
+     5.882352941,
+     11.33333333
+    ],
+    [
+     "AAAAAAAAGCGAAAAA",
+     41,
+     14.6953405,
+     50,
+     17.92114695,
+     2,
+     0.7168458781,
+     31.0
+    ],
+    [
+     "AAAAAAAAIIBAAAAA",
+     8,
+     8.888888889,
+     12,
+     13.33333333,
+     10,
+     11.11111111,
+     10.0
+    ],
+    [
+     "AAAAAAAAKAAAAAAA",
+     17,
+     7.264957265,
+     27,
+     11.53846154,
+     34,
+     14.52991453,
+     26.0
+    ],
+    [
+     "AAAAAAAAMPBAAAAA",
+     26,
+     12.56038647,
+     13,
+     6.280193237,
+     30,
+     14.49275362,
+     23.0
+    ],
+    [
+     "AAAAAAAAMPEAAAAA",
+     44,
+     12.42937853,
+     65,
+     18.36158192,
+     9,
+     2.542372881,
+     39.33333333
+    ]
+   ]
+  }
+ ],
+ "z10": [
+  {
+   "columns": [
+    "w_substr",
+    "sm_type",
+    "cc_name",
+    "30 days",
+    "31-60 days",
+    "61-90 days",
+    "91-120 days",
+    ">120 days"
+   ],
+   "rows": [
+    [
+     "Conventional childr",
+     "EXPRESS",
+     "NY Metro",
+     1829,
+     1876,
+     1962,
+     0,
+     0
+    ],
+    [
+     "Conventional childr",
+     "LIBRARY",
+     "NY Metro",
+     1371,
+     1415,
+     1359,
+     0,
+     0
+    ],
+    [
+     "Conventional childr",
+     "NEXT DAY",
+     "NY Metro",
+     1894,
+     1960,
+     1870,
+     0,
+     0
+    ],
+    [
+     "Conventional childr",
+     "OVERNIGHT",
+     "NY Metro",
+     1381,
+     1474,
+     1473,
+     0,
+     0
+    ],
+    [
+     "Conventional childr",
+     "REGULAR",
+     "NY Metro",
+     1395,
+     1438,
+     1438,
+     0,
+     0
+    ],
+    [
+     "Conventional childr",
+     "TWO DAY",
+     "NY Metro",
+     1357,
+     1413,
+     1470,
+     0,
+     0
+    ]
+   ]
+  }
+ ],
+ "z11": [
+  {
+   "columns": [
+    "avg_units_per_order"
+   ],
+   "rows": [
+    [
+     599.5115
+    ]
+   ]
+  }
+ ],
+ "z12": [
+  {
+   "columns": [
+    "orders"
+   ],
+   "rows": [
+    [
+     9740
+    ]
+   ]
+  }
+ ],
+ "z13": [
+  {
+   "columns": [
+    "i_category",
+    "i_current_price"
+   ],
+   "rows": [
+    [
+     "Men",
+     "1.41"
+    ]
+   ]
+  }
+ ],
+ "z14": [
+  {
+   "columns": [
+    "products"
+   ],
+   "rows": [
+    [
+     93
+    ]
+   ]
+  }
+ ],
+ "z15": [
+  {
+   "columns": [
+    "pct_orders_with_return"
+   ],
+   "rows": [
+    [
+     73.28881469
+    ]
+   ]
+  }
+ ],
+ "z16": [
+  {
+   "columns": [
+    "d_year",
+    "pct_returned"
+   ],
+   "rows": [
+    [
+     1999,
+     5.06232203
+    ],
+    [
+     2000,
+     4.780911759
+    ],
+    [
+     2001,
+     5.017325207
+    ],
+    [
+     2002,
+     5.101533543
+    ]
+   ]
+  },
+  {
+   "columns": [
+    "d_year",
+    "pct_returned"
+   ],
+   "rows": [
+    [
+     1999,
+     4.987135083
+    ],
+    [
+     2000,
+     4.649893348
+    ],
+    [
+     2001,
+     4.878343665
+    ],
+    [
+     2002,
+     4.949470003
+    ]
+   ]
+  }
+ ],
+ "z17": [
+  {
+   "columns": [
+    "customers"
+   ],
+   "rows": [
+    [
+     718
+    ]
+   ]
+  }
+ ],
+ "z18": [
+  {
+   "columns": [
+    "net_profit"
+   ],
+   "rows": [
+    [
+     "-24565583.85"
+    ]
+   ]
+  }
+ ],
+ "z19": [
+  {
+   "columns": [
+    "pct_no_customer"
+   ],
+   "rows": [
+    [
+     4.451855344
+    ]
+   ]
+  }
+ ],
+ "z20": [
+  {
+   "columns": [
+    "net_paid"
+   ],
+   "rows": [
+    [
+     "84855770.29"
+    ]
+   ]
+  }
+ ],
+ "z21": [
+  {
+   "columns": [
+    "customers"
+   ],
+   "rows": [
+    [
+     143
+    ]
+   ]
+  }
+ ],
+ "z22": [
+  {
+   "columns": [
+    "net_paid"
+   ],
+   "rows": [
+    [
+     "8222707.90"
+    ]
+   ]
+  }
+ ],
+ "z23": [
+  {
+   "columns": [
+    "lines"
+   ],
+   "rows": [
+    [
+     6637
+    ]
+   ]
+  }
+ ],
+ "z24": [
+  {
+   "columns": [
+    "weekday_revenue"
+   ],
+   "rows": [
+    [
+     "18138209.41"
+    ]
+   ]
+  }
+ ],
+ "z25": [
+  {
+   "columns": [
+    "margin_pct"
+   ],
+   "rows": [
+    [
+     -43.69555425
+    ]
+   ]
+  },
+  {
+   "columns": [
+    "margin_pct"
+   ],
+   "rows": [
+    [
+     -43.70784561
+    ]
+   ]
+  }
+ ],
+ "z26": [
+  {
+   "columns": [
+    "customers"
+   ],
+   "rows": [
+    [
+     0
+    ]
+   ]
+  }
+ ],
+ "z27": [
+  {
+   "columns": [
+    "orders"
+   ],
+   "rows": [
+    [
+     0
+    ]
+   ]
+  }
+ ],
+ "z28": [],
+ "z29": [],
+ "z30": []
+}

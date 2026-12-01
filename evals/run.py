@@ -2,6 +2,7 @@
 
     python -m evals.run --name phase1            all 36 questions, logs in runs/phase1/
     python -m evals.run --name try --ids q13,q22
+    python -m evals.run --name set2_try --set set2      a later question set (evals/set2.jsonl)
 
 Runs go in parallel, one thread per run. Each thread owns its own query process and its own log file.
 The model client is shared; it hands out API keys under a lock.
@@ -23,14 +24,20 @@ from . import score
 HERE = Path(__file__).resolve().parent
 
 
-def load_questions(ids=None) -> list:
-    questions = [json.loads(l) for l in (HERE / "questions.jsonl").read_text(encoding="utf-8").splitlines()]
+def set_files(name: str = "questions") -> tuple:
+    """A question set is two files: the questions and the accepted answers DuckDB computed for them."""
+    return HERE / f"{name}.jsonl", HERE / ("reference.json" if name == "questions" else f"reference_{name}.json")
+
+
+def load_questions(ids=None, name: str = "questions") -> list:
+    questions = [json.loads(l) for l in set_files(name)[0].read_text(encoding="utf-8").splitlines()]
     return [q for q in questions if not ids or q["id"] in ids]
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--name", required=True, help="folder under runs/ for this batch")
+    parser.add_argument("--set", default="questions", help="question set: questions (the first 36), set2, sealed")
     parser.add_argument("--ids", default="", help="comma-separated question ids; default all")
     parser.add_argument("--provider", default="groq", choices=list(config.PROVIDERS))
     parser.add_argument("--model", default=None)
@@ -45,8 +52,8 @@ def main():
     else:
         from agent.workflow import answer
     out = config.RUNS / args.name
-    reference = json.loads((HERE / "reference.json").read_text(encoding="utf-8"))
-    questions = load_questions(set(filter(None, args.ids.split(","))))
+    reference = json.loads(set_files(args.set)[1].read_text(encoding="utf-8"))
+    questions = load_questions(set(filter(None, args.ids.split(","))), args.set)
     llm, catalog, local = LLM(args.provider, args.model), Catalog(), threading.local()
     if args.show_values:
         from .experiments import ValuesShown

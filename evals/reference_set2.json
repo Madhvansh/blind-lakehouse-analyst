@@ -1,0 +1,2283 @@
+{
+ "s01": [
+  {
+   "columns": [
+    "bucket1",
+    "bucket2",
+    "bucket3",
+    "bucket4",
+    "bucket5"
+   ],
+   "rows": [
+    [
+     359.7982581,
+     1031.986623,
+     1720.677695,
+     266.8218625,
+     3086.285035
+    ]
+   ]
+  }
+ ],
+ "s02": [
+  {
+   "columns": [
+    "w_warehouse_name",
+    "i_item_id",
+    "inv_before",
+    "inv_after"
+   ],
+   "rows": [
+    [
+     "Conventional childr",
+     "AAAAAAAAABDAAAAA",
+     1660,
+     1398
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAABKFAAAAA",
+     1524,
+     2237
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAACAAAAAAA",
+     2135,
+     2684
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAACBFAAAAA",
+     2850,
+     2630
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAACFEAAAAA",
+     2423,
+     2185
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAACLGAAAAA",
+     2671,
+     2070
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAADEAAAAAA",
+     3180,
+     2181
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAEFFAAAAA",
+     2078,
+     2093
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAEKCAAAAA",
+     3299,
+     2487
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAEMEAAAAA",
+     2670,
+     2548
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAENDAAAAA",
+     2068,
+     1872
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAFCGAAAAA",
+     3133,
+     2172
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAFJFAAAAA",
+     2601,
+     1835
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAGIGAAAAA",
+     1258,
+     1400
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAGMBAAAAA",
+     2761,
+     2460
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAGNBAAAAA",
+     3025,
+     2683
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAHDAAAAAA",
+     1441,
+     1728
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAHGDAAAAA",
+     2187,
+     2314
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAKJAAAAAA",
+     1358,
+     1516
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAMBAAAAAA",
+     3883,
+     2616
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAMJCAAAAA",
+     2269,
+     1700
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAMJEAAAAA",
+     2140,
+     1813
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAANEFAAAAA",
+     2230,
+     2362
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAANGDAAAAA",
+     1629,
+     1614
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAANNCAAAAA",
+     2314,
+     1730
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAOEBAAAAA",
+     2037,
+     2167
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAOFDAAAAA",
+     2563,
+     2055
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAOGAAAAAA",
+     2453,
+     2121
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAOOEAAAAA",
+     2786,
+     1880
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAPAEAAAAA",
+     2111,
+     1555
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAPHDAAAAA",
+     2899,
+     3268
+    ],
+    [
+     "Conventional childr",
+     "AAAAAAAAPKAAAAAA",
+     2900,
+     2530
+    ]
+   ]
+  }
+ ],
+ "s03": [
+  {
+   "columns": [
+    "i_item_id",
+    "i_item_desc",
+    "s_store_id",
+    "s_store_name",
+    "store_sales_quantity",
+    "store_returns_quantity",
+    "catalog_sales_quantity"
+   ],
+   "rows": [
+    [
+     "AAAAAAAACJGAAAAA",
+     "Clear types buy years. Companies used to go already. Stable, general arrangements will accept purely light",
+     "AAAAAAAABAAAAAAA",
+     "ought",
+     62,
+     19,
+     91
+    ]
+   ]
+  }
+ ],
+ "s04": [
+  {
+   "columns": [
+    "ca_county",
+    "d_year",
+    "web_q1_q2_increase",
+    "store_q1_q2_increase",
+    "web_q2_q3_increase",
+    "store_q2_q3_increase"
+   ],
+   "rows": [
+    [
+     "Clay County",
+     2000,
+     1.123646134,
+     0.7184270187,
+     1.935868204,
+     1.694781878
+    ],
+    [
+     "Fulton County",
+     2000,
+     1.825213412,
+     0.2693425179,
+     2.393075306,
+     0.886231497
+    ],
+    [
+     "Henry County",
+     2000,
+     1.295549085,
+     1.215129041,
+     4.271748357,
+     2.185516045
+    ]
+   ]
+  }
+ ],
+ "s05": [
+  {
+   "columns": [
+    "c_last_name",
+    "c_first_name",
+    "c_salutation",
+    "c_preferred_cust_flag",
+    "ss_ticket_number",
+    "cnt"
+   ],
+   "rows": [
+    [
+     null,
+     null,
+     null,
+     "Y",
+     16278,
+     15
+    ],
+    [
+     null,
+     null,
+     null,
+     "N",
+     13629,
+     15
+    ],
+    [
+     null,
+     "Ernestina",
+     null,
+     null,
+     224,
+     16
+    ],
+    [
+     null,
+     "Rowena",
+     null,
+     "Y",
+     11567,
+     15
+    ],
+    [
+     "Bennett",
+     "Gary",
+     "Mr.",
+     "N",
+     3324,
+     15
+    ],
+    [
+     "Brown",
+     "Janette",
+     "Dr.",
+     "Y",
+     7269,
+     16
+    ],
+    [
+     "Burns",
+     "Julianna",
+     "Mrs.",
+     "N",
+     10522,
+     15
+    ],
+    [
+     "Conner",
+     "Betty",
+     "Dr.",
+     "N",
+     20319,
+     15
+    ],
+    [
+     "Coulter",
+     "Jose",
+     "Sir",
+     "Y",
+     23696,
+     15
+    ],
+    [
+     "Dabbs",
+     "Elizabeth",
+     "Ms.",
+     "Y",
+     17220,
+     15
+    ],
+    [
+     "Davis",
+     "William",
+     "Sir",
+     "N",
+     6311,
+     15
+    ],
+    [
+     "Desjardins",
+     "Joyce",
+     "Miss",
+     "Y",
+     20342,
+     16
+    ],
+    [
+     "Espinoza",
+     "Michael",
+     "Sir",
+     "N",
+     23084,
+     15
+    ],
+    [
+     "Foster",
+     "Crystal",
+     "Miss",
+     "N",
+     17471,
+     15
+    ],
+    [
+     "Garrison",
+     "Kevin",
+     "Sir",
+     "N",
+     11753,
+     15
+    ],
+    [
+     "Gentry",
+     "Russell",
+     "Sir",
+     "N",
+     7184,
+     15
+    ],
+    [
+     "Glover",
+     "Valerie",
+     "Miss",
+     "Y",
+     13944,
+     15
+    ],
+    [
+     "Gonzales",
+     "John",
+     "Mr.",
+     "Y",
+     14252,
+     16
+    ],
+    [
+     "Good",
+     "William",
+     "Dr.",
+     "Y",
+     6580,
+     15
+    ],
+    [
+     "Grant",
+     "Maryanne",
+     "Miss",
+     "N",
+     10097,
+     15
+    ],
+    [
+     "Grant",
+     "Stephen",
+     "Mr.",
+     "Y",
+     60,
+     15
+    ],
+    [
+     "Hart",
+     null,
+     null,
+     "Y",
+     4376,
+     15
+    ],
+    [
+     "Hendrix",
+     "Nicole",
+     "Dr.",
+     "Y",
+     9979,
+     15
+    ],
+    [
+     "Hicks",
+     "Thomas",
+     "Sir",
+     "Y",
+     12960,
+     15
+    ],
+    [
+     "Jensen",
+     "Ana",
+     "Ms.",
+     "N",
+     2490,
+     15
+    ],
+    [
+     "Johnson",
+     "David",
+     "Sir",
+     "N",
+     9370,
+     15
+    ],
+    [
+     "Johnson",
+     "Olen",
+     "Mr.",
+     "N",
+     12862,
+     15
+    ],
+    [
+     "Johnson",
+     "Salvatore",
+     "Mr.",
+     "N",
+     22568,
+     15
+    ],
+    [
+     "Johnson",
+     "Steve",
+     "Mr.",
+     "N",
+     17231,
+     16
+    ],
+    [
+     "Khan",
+     "Lou",
+     "Sir",
+     "Y",
+     3754,
+     15
+    ],
+    [
+     "Lawhorn",
+     "James",
+     "Sir",
+     "N",
+     5723,
+     15
+    ],
+    [
+     "Mcgregor",
+     "Brandon",
+     "Sir",
+     "N",
+     2698,
+     15
+    ],
+    [
+     "Miller",
+     "Rita",
+     "Ms.",
+     "Y",
+     16423,
+     15
+    ],
+    [
+     "Moore",
+     "Caroline",
+     "Dr.",
+     "Y",
+     10691,
+     15
+    ],
+    [
+     "Norfleet",
+     "Ethel",
+     "Miss",
+     "N",
+     14366,
+     15
+    ],
+    [
+     "Roman",
+     "Robert",
+     "Sir",
+     "N",
+     10283,
+     15
+    ],
+    [
+     "Roth",
+     "Elizabeth",
+     "Ms.",
+     "N",
+     7856,
+     15
+    ],
+    [
+     "Russ",
+     "Jeanne",
+     "Mrs.",
+     "N",
+     23710,
+     16
+    ],
+    [
+     "Sanchez",
+     "Edward",
+     "Dr.",
+     "N",
+     12536,
+     15
+    ],
+    [
+     "Saunders",
+     "Terrance",
+     "Sir",
+     "N",
+     13775,
+     15
+    ],
+    [
+     "Scott",
+     "Lawrence",
+     "Dr.",
+     "N",
+     2730,
+     15
+    ],
+    [
+     "Smith",
+     "Terry",
+     "Dr.",
+     "Y",
+     16945,
+     15
+    ],
+    [
+     "Snodgrass",
+     "Andy",
+     "Mr.",
+     "N",
+     5587,
+     15
+    ],
+    [
+     "Spencer",
+     "Kent",
+     "Dr.",
+     "N",
+     23881,
+     16
+    ],
+    [
+     "Stanford",
+     "Kathleen",
+     "Dr.",
+     "Y",
+     21865,
+     16
+    ],
+    [
+     "Stinson",
+     "Rebecca",
+     "Miss",
+     "N",
+     5917,
+     15
+    ],
+    [
+     "Terrell",
+     "Deborah",
+     "Mrs.",
+     "N",
+     15877,
+     15
+    ],
+    [
+     "Walker",
+     "Brandon",
+     "Dr.",
+     "N",
+     16544,
+     15
+    ],
+    [
+     "Wells",
+     "Alice",
+     "Dr.",
+     "Y",
+     13057,
+     16
+    ],
+    [
+     "Williamson",
+     "Xiomara",
+     "Ms.",
+     "N",
+     15209,
+     16
+    ],
+    [
+     "Woodward",
+     "Robert",
+     "Sir",
+     "N",
+     7880,
+     15
+    ]
+   ]
+  }
+ ],
+ "s06": [
+  {
+   "columns": [
+    "w_state",
+    "i_item_id",
+    "sales_before",
+    "sales_after"
+   ],
+   "rows": [
+    [
+     "TN",
+     "AAAAAAAAABDAAAAA",
+     "8.77",
+     "0.00"
+    ],
+    [
+     "TN",
+     "AAAAAAAAAJCAAAAA",
+     "0.00",
+     "190.76"
+    ],
+    [
+     "TN",
+     "AAAAAAAAAPBAAAAA",
+     "0.00",
+     "-9.16"
+    ],
+    [
+     "TN",
+     "AAAAAAAABKFAAAAA",
+     "593.30",
+     "113.99"
+    ],
+    [
+     "TN",
+     "AAAAAAAACAAAAAAA",
+     "128.35",
+     "42.51"
+    ],
+    [
+     "TN",
+     "AAAAAAAACBFAAAAA",
+     "106.02",
+     "147.19"
+    ],
+    [
+     "TN",
+     "AAAAAAAACEEAAAAA",
+     "128.67",
+     "129.20"
+    ],
+    [
+     "TN",
+     "AAAAAAAACFEAAAAA",
+     "154.08",
+     "-1202.32"
+    ],
+    [
+     "TN",
+     "AAAAAAAACLGAAAAA",
+     "0.00",
+     "4.07"
+    ],
+    [
+     "TN",
+     "AAAAAAAACNFAAAAA",
+     "73.70",
+     "19.92"
+    ],
+    [
+     "TN",
+     "AAAAAAAADEAAAAAA",
+     "67.25",
+     "0.00"
+    ],
+    [
+     "TN",
+     "AAAAAAAADMBAAAAA",
+     "-35.88",
+     "264.36"
+    ],
+    [
+     "TN",
+     "AAAAAAAAEFFAAAAA",
+     "21.39",
+     "83.84"
+    ],
+    [
+     "TN",
+     "AAAAAAAAEKCAAAAA",
+     "133.54",
+     "40.87"
+    ],
+    [
+     "TN",
+     "AAAAAAAAEMEAAAAA",
+     "0.00",
+     "14.61"
+    ],
+    [
+     "TN",
+     "AAAAAAAAENDAAAAA",
+     "-158.14",
+     "0.00"
+    ],
+    [
+     "TN",
+     "AAAAAAAAEPDAAAAA",
+     "113.81",
+     "8.06"
+    ],
+    [
+     "TN",
+     "AAAAAAAAFCGAAAAA",
+     "154.26",
+     "0.00"
+    ],
+    [
+     "TN",
+     "AAAAAAAAFJFAAAAA",
+     "148.02",
+     "0.00"
+    ],
+    [
+     "TN",
+     "AAAAAAAAGIGAAAAA",
+     "0.54",
+     "12.53"
+    ],
+    [
+     "TN",
+     "AAAAAAAAGJFAAAAA",
+     "67.30",
+     "43.52"
+    ],
+    [
+     "TN",
+     "AAAAAAAAGKGAAAAA",
+     "0.00",
+     "-6.98"
+    ],
+    [
+     "TN",
+     "AAAAAAAAGMBAAAAA",
+     "0.00",
+     "89.12"
+    ],
+    [
+     "TN",
+     "AAAAAAAAGNBAAAAA",
+     "-2.82",
+     "77.41"
+    ],
+    [
+     "TN",
+     "AAAAAAAAHDAAAAAA",
+     "0.00",
+     "118.86"
+    ],
+    [
+     "TN",
+     "AAAAAAAAHGDAAAAA",
+     "68.54",
+     "0.00"
+    ],
+    [
+     "TN",
+     "AAAAAAAAHOEAAAAA",
+     "96.62",
+     "24.40"
+    ],
+    [
+     "TN",
+     "AAAAAAAAJAEAAAAA",
+     "0.00",
+     "385.38"
+    ],
+    [
+     "TN",
+     "AAAAAAAAKJAAAAAA",
+     "39.22",
+     "0.00"
+    ],
+    [
+     "TN",
+     "AAAAAAAAMBAAAAAA",
+     "68.66",
+     "147.60"
+    ],
+    [
+     "TN",
+     "AAAAAAAAMJCAAAAA",
+     "0.00",
+     "13.28"
+    ],
+    [
+     "TN",
+     "AAAAAAAAMJEAAAAA",
+     "-398.60",
+     "151.23"
+    ],
+    [
+     "TN",
+     "AAAAAAAANEFAAAAA",
+     "0.00",
+     "104.67"
+    ],
+    [
+     "TN",
+     "AAAAAAAANGDAAAAA",
+     "29.88",
+     "25.49"
+    ],
+    [
+     "TN",
+     "AAAAAAAANJGAAAAA",
+     "0.00",
+     "-2.14"
+    ],
+    [
+     "TN",
+     "AAAAAAAANNCAAAAA",
+     "138.01",
+     "108.45"
+    ],
+    [
+     "TN",
+     "AAAAAAAAOEBAAAAA",
+     "214.42",
+     "256.47"
+    ],
+    [
+     "TN",
+     "AAAAAAAAOFDAAAAA",
+     "20.08",
+     "154.27"
+    ],
+    [
+     "TN",
+     "AAAAAAAAOGAAAAAA",
+     "0.00",
+     "5.75"
+    ],
+    [
+     "TN",
+     "AAAAAAAAOHEAAAAA",
+     "227.53",
+     "184.04"
+    ],
+    [
+     "TN",
+     "AAAAAAAAOOEAAAAA",
+     "1.87",
+     "171.50"
+    ],
+    [
+     "TN",
+     "AAAAAAAAPAEAAAAA",
+     "0.00",
+     "94.56"
+    ],
+    [
+     "TN",
+     "AAAAAAAAPHDAAAAA",
+     "0.00",
+     "91.17"
+    ],
+    [
+     "TN",
+     "AAAAAAAAPKAAAAAA",
+     "-3.67",
+     "99.47"
+    ]
+   ]
+  }
+ ],
+ "s07": [
+  {
+   "columns": [
+    "ca_zip",
+    "ca_city",
+    "sum(ws_sales_price)"
+   ],
+   "rows": [
+    [
+     "23394",
+     "Florence",
+     "55.79"
+    ],
+    [
+     "23683",
+     "Plainview",
+     "44.64"
+    ],
+    [
+     "25752",
+     "Buena Vista",
+     "45.87"
+    ],
+    [
+     "26871",
+     "Wildwood",
+     "0.25"
+    ],
+    [
+     "26971",
+     "Wilson",
+     "7.23"
+    ],
+    [
+     "29843",
+     "Oakland",
+     "9.54"
+    ],
+    [
+     "31087",
+     "Macedonia",
+     "146.73"
+    ],
+    [
+     "41711",
+     "Unionville",
+     "18.98"
+    ],
+    [
+     "49843",
+     "Oakland",
+     "17.62"
+    ],
+    [
+     "51904",
+     "Midway",
+     "16.49"
+    ],
+    [
+     "54098",
+     "Woodlawn",
+     "19.96"
+    ],
+    [
+     "55124",
+     "Valley View",
+     "16.42"
+    ],
+    [
+     "56098",
+     "Five Points",
+     "10.83"
+    ],
+    [
+     "59858",
+     "Springtown",
+     "165.26"
+    ],
+    [
+     "60150",
+     "Bunker Hill",
+     "45.89"
+    ],
+    [
+     "62297",
+     "Freeman",
+     "66.58"
+    ],
+    [
+     "62808",
+     "Hamilton",
+     "30.30"
+    ],
+    [
+     "64107",
+     "Concord",
+     "177.05"
+    ],
+    [
+     "68339",
+     "Whitney",
+     "137.25"
+    ],
+    [
+     "69454",
+     "Highland",
+     "3.76"
+    ],
+    [
+     "71904",
+     "Midway",
+     "1.12"
+    ],
+    [
+     "76614",
+     "Providence",
+     "40.37"
+    ],
+    [
+     null,
+     "Waterloo",
+     "0.65"
+    ],
+    [
+     null,
+     null,
+     "111.64"
+    ]
+   ]
+  }
+ ],
+ "s08": [
+  {
+   "columns": [
+    "s_store_name",
+    "s_company_id",
+    "s_street_number",
+    "s_street_name",
+    "s_street_type",
+    "s_suite_number",
+    "s_city",
+    "s_county",
+    "s_state",
+    "s_zip",
+    "30 days",
+    "31-60 days",
+    "61-90 days",
+    "91-120 days",
+    ">120 days"
+   ],
+   "rows": [
+    [
+     "ought",
+     1,
+     "767",
+     "Spring ",
+     "Wy",
+     "Suite 250",
+     "Midway",
+     "Williamson County",
+     "TN",
+     "31904",
+     42,
+     29,
+     23,
+     27,
+     66
+    ]
+   ]
+  }
+ ],
+ "s09": [
+  {
+   "columns": [
+    "i_item_id",
+    "total_sales"
+   ],
+   "rows": [
+    [
+     "AAAAAAAACIBAAAAA",
+     null
+    ],
+    [
+     "AAAAAAAAGEBAAAAA",
+     "11.77"
+    ],
+    [
+     "AAAAAAAAAEGAAAAA",
+     "122.00"
+    ],
+    [
+     "AAAAAAAAEADAAAAA",
+     "135.47"
+    ],
+    [
+     "AAAAAAAABJDAAAAA",
+     "482.46"
+    ],
+    [
+     "AAAAAAAAGEGAAAAA",
+     "886.50"
+    ],
+    [
+     "AAAAAAAAEMEAAAAA",
+     "955.06"
+    ],
+    [
+     "AAAAAAAAGHAAAAAA",
+     "1703.66"
+    ],
+    [
+     "AAAAAAAAIGGAAAAA",
+     "1868.51"
+    ],
+    [
+     "AAAAAAAAONBAAAAA",
+     "1875.48"
+    ],
+    [
+     "AAAAAAAAGDBAAAAA",
+     "2167.90"
+    ],
+    [
+     "AAAAAAAAFCGAAAAA",
+     "2463.38"
+    ],
+    [
+     "AAAAAAAAMOAAAAAA",
+     "2552.00"
+    ],
+    [
+     "AAAAAAAAMCDAAAAA",
+     "2580.15"
+    ],
+    [
+     "AAAAAAAACHBAAAAA",
+     "2654.70"
+    ],
+    [
+     "AAAAAAAANCEAAAAA",
+     "3058.57"
+    ],
+    [
+     "AAAAAAAAJKAAAAAA",
+     "3223.46"
+    ],
+    [
+     "AAAAAAAAMEEAAAAA",
+     "3258.30"
+    ],
+    [
+     "AAAAAAAAMMCAAAAA",
+     "3374.75"
+    ],
+    [
+     "AAAAAAAAGJEAAAAA",
+     "3748.50"
+    ],
+    [
+     "AAAAAAAAKBCAAAAA",
+     "4092.43"
+    ],
+    [
+     "AAAAAAAAEDDAAAAA",
+     "4908.68"
+    ],
+    [
+     "AAAAAAAAEICAAAAA",
+     "5336.57"
+    ],
+    [
+     "AAAAAAAAGIFAAAAA",
+     "6033.75"
+    ],
+    [
+     "AAAAAAAAGAHAAAAA",
+     "6929.01"
+    ],
+    [
+     "AAAAAAAANEFAAAAA",
+     "6948.98"
+    ],
+    [
+     "AAAAAAAAIDFAAAAA",
+     "7103.26"
+    ],
+    [
+     "AAAAAAAAOCEAAAAA",
+     "7191.28"
+    ],
+    [
+     "AAAAAAAAIKFAAAAA",
+     "7224.23"
+    ],
+    [
+     "AAAAAAAAEGBAAAAA",
+     "7745.46"
+    ],
+    [
+     "AAAAAAAAAMCAAAAA",
+     "7964.10"
+    ],
+    [
+     "AAAAAAAAIOAAAAAA",
+     "8201.25"
+    ],
+    [
+     "AAAAAAAAGBEAAAAA",
+     "9254.62"
+    ],
+    [
+     "AAAAAAAAGOGAAAAA",
+     "13168.98"
+    ],
+    [
+     "AAAAAAAAIACAAAAA",
+     "17716.38"
+    ],
+    [
+     "AAAAAAAAIKCAAAAA",
+     "17780.24"
+    ],
+    [
+     "AAAAAAAAIBBAAAAA",
+     "18881.25"
+    ]
+   ]
+  }
+ ],
+ "s10": [
+  {
+   "columns": [
+    "promotions",
+    "total",
+    "((CAST(promotions AS DECIMAL(15, 4)) / CAST(total AS DECIMAL(15, 4))) * 100)"
+   ],
+   "rows": [
+    [
+     "328274.64",
+     "663317.86",
+     49.48979363
+    ]
+   ]
+  }
+ ],
+ "s11": [
+  {
+   "columns": [
+    "w_substr",
+    "sm_type",
+    "web_name",
+    "30 days",
+    "31-60 days",
+    "61-90 days",
+    "91-120 days",
+    ">120 days"
+   ],
+   "rows": [
+    [
+     "Conventional childr",
+     "EXPRESS",
+     "site_0",
+     710,
+     727,
+     732,
+     750,
+     0
+    ],
+    [
+     "Conventional childr",
+     "LIBRARY",
+     "site_0",
+     544,
+     538,
+     566,
+     533,
+     0
+    ],
+    [
+     "Conventional childr",
+     "NEXT DAY",
+     "site_0",
+     704,
+     718,
+     699,
+     712,
+     0
+    ],
+    [
+     "Conventional childr",
+     "OVERNIGHT",
+     "site_0",
+     504,
+     536,
+     541,
+     536,
+     0
+    ],
+    [
+     "Conventional childr",
+     "REGULAR",
+     "site_0",
+     549,
+     555,
+     528,
+     534,
+     0
+    ],
+    [
+     "Conventional childr",
+     "TWO DAY",
+     "site_0",
+     563,
+     543,
+     557,
+     576,
+     0
+    ]
+   ]
+  }
+ ],
+ "s12": [
+  {
+   "columns": [
+    "brand_id",
+    "brand",
+    "t_hour",
+    "t_minute",
+    "ext_price"
+   ],
+   "rows": [
+    [
+     1001002,
+     "amalgamalg #2",
+     18,
+     51,
+     "13388.27"
+    ],
+    [
+     7008009,
+     "namelessbrand #9",
+     9,
+     54,
+     "11311.17"
+    ],
+    [
+     6007003,
+     "brandcorp #3",
+     9,
+     25,
+     "7911.27"
+    ],
+    [
+     7008009,
+     "namelessbrand #9",
+     9,
+     8,
+     "7502.94"
+    ],
+    [
+     10010013,
+     "univamalgamalg #13",
+     17,
+     17,
+     "5327.40"
+    ],
+    [
+     6007003,
+     "brandcorp #3",
+     17,
+     30,
+     "5242.00"
+    ],
+    [
+     10004004,
+     "edu packunivamalg #4",
+     8,
+     4,
+     "4977.60"
+    ],
+    [
+     1002002,
+     "importoamalg #2",
+     18,
+     52,
+     "4287.92"
+    ],
+    [
+     1001002,
+     "amalgamalg #2",
+     17,
+     39,
+     "4146.75"
+    ],
+    [
+     6005001,
+     "scholarcorp #1",
+     9,
+     43,
+     "4044.60"
+    ],
+    [
+     4004001,
+     "edu packedu pack #1",
+     18,
+     28,
+     "3436.44"
+    ],
+    [
+     6007003,
+     "brandcorp #3",
+     19,
+     46,
+     "3029.45"
+    ],
+    [
+     1002002,
+     "importoamalg #2",
+     9,
+     22,
+     "2933.58"
+    ],
+    [
+     10004004,
+     "edu packunivamalg #4",
+     7,
+     43,
+     "2716.62"
+    ],
+    [
+     7010004,
+     "univnameless #4",
+     17,
+     44,
+     "2509.78"
+    ],
+    [
+     10004004,
+     "edu packunivamalg #4",
+     19,
+     36,
+     "2418.32"
+    ],
+    [
+     7010004,
+     "univnameless #4",
+     17,
+     27,
+     "2192.40"
+    ],
+    [
+     1001002,
+     "amalgamalg #2",
+     9,
+     32,
+     "2113.94"
+    ],
+    [
+     7010004,
+     "univnameless #4",
+     18,
+     35,
+     "2113.37"
+    ],
+    [
+     1002002,
+     "importoamalg #2",
+     18,
+     10,
+     "1867.32"
+    ],
+    [
+     6007003,
+     "brandcorp #3",
+     19,
+     20,
+     "1794.40"
+    ],
+    [
+     1001002,
+     "amalgamalg #2",
+     8,
+     23,
+     "1660.05"
+    ],
+    [
+     7008009,
+     "namelessbrand #9",
+     18,
+     59,
+     "1624.31"
+    ],
+    [
+     1001002,
+     "amalgamalg #2",
+     19,
+     50,
+     "1620.63"
+    ],
+    [
+     6007003,
+     "brandcorp #3",
+     19,
+     35,
+     "1584.44"
+    ],
+    [
+     4004001,
+     "edu packedu pack #1",
+     19,
+     43,
+     "1545.74"
+    ],
+    [
+     1001002,
+     "amalgamalg #2",
+     19,
+     4,
+     "1406.71"
+    ],
+    [
+     6007003,
+     "brandcorp #3",
+     18,
+     47,
+     "1210.86"
+    ],
+    [
+     10010013,
+     "univamalgamalg #13",
+     18,
+     44,
+     "1004.48"
+    ],
+    [
+     6007003,
+     "brandcorp #3",
+     7,
+     39,
+     "975.45"
+    ],
+    [
+     7008009,
+     "namelessbrand #9",
+     9,
+     10,
+     "899.25"
+    ],
+    [
+     7008009,
+     "namelessbrand #9",
+     8,
+     53,
+     "783.44"
+    ],
+    [
+     1002002,
+     "importoamalg #2",
+     9,
+     3,
+     "701.05"
+    ],
+    [
+     1002002,
+     "importoamalg #2",
+     9,
+     33,
+     "589.12"
+    ],
+    [
+     6005001,
+     "scholarcorp #1",
+     19,
+     37,
+     "500.04"
+    ],
+    [
+     7008009,
+     "namelessbrand #9",
+     18,
+     39,
+     "469.86"
+    ],
+    [
+     7010004,
+     "univnameless #4",
+     19,
+     7,
+     "469.76"
+    ],
+    [
+     10004004,
+     "edu packunivamalg #4",
+     9,
+     42,
+     "353.60"
+    ],
+    [
+     10004004,
+     "edu packunivamalg #4",
+     9,
+     38,
+     "348.32"
+    ],
+    [
+     6005001,
+     "scholarcorp #1",
+     17,
+     19,
+     "342.00"
+    ],
+    [
+     10010013,
+     "univamalgamalg #13",
+     9,
+     13,
+     "222.00"
+    ],
+    [
+     10010013,
+     "univamalgamalg #13",
+     19,
+     56,
+     "189.90"
+    ],
+    [
+     7008009,
+     "namelessbrand #9",
+     17,
+     5,
+     "166.86"
+    ],
+    [
+     10010013,
+     "univamalgamalg #13",
+     17,
+     52,
+     "154.86"
+    ],
+    [
+     10004004,
+     "edu packunivamalg #4",
+     18,
+     56,
+     "144.18"
+    ],
+    [
+     7010004,
+     "univnameless #4",
+     9,
+     54,
+     "135.99"
+    ],
+    [
+     4004001,
+     "edu packedu pack #1",
+     18,
+     39,
+     "124.75"
+    ],
+    [
+     10004004,
+     "edu packunivamalg #4",
+     8,
+     35,
+     "113.04"
+    ],
+    [
+     4004001,
+     "edu packedu pack #1",
+     19,
+     45,
+     "111.08"
+    ],
+    [
+     4004001,
+     "edu packedu pack #1",
+     8,
+     52,
+     "109.88"
+    ],
+    [
+     1002002,
+     "importoamalg #2",
+     17,
+     57,
+     "92.72"
+    ],
+    [
+     7010004,
+     "univnameless #4",
+     18,
+     28,
+     "63.18"
+    ],
+    [
+     10004004,
+     "edu packunivamalg #4",
+     19,
+     8,
+     "20.21"
+    ],
+    [
+     10010013,
+     "univamalgamalg #13",
+     17,
+     36,
+     "19.68"
+    ],
+    [
+     6005001,
+     "scholarcorp #1",
+     19,
+     16,
+     "14.25"
+    ],
+    [
+     7008009,
+     "namelessbrand #9",
+     17,
+     4,
+     "6.84"
+    ],
+    [
+     10010013,
+     "univamalgamalg #13",
+     8,
+     1,
+     "0.93"
+    ],
+    [
+     10004004,
+     "edu packunivamalg #4",
+     18,
+     50,
+     "0.00"
+    ]
+   ]
+  }
+ ],
+ "s13": [
+  {
+   "columns": [
+    "customer_id",
+    "customer_first_name",
+    "customer_last_name"
+   ],
+   "rows": [
+    [
+     "AAAAAAAAAPFCAAAA",
+     "Lucy",
+     "Smith"
+    ],
+    [
+     "AAAAAAAAFNMBAAAA",
+     "Shawnna",
+     "Freeland"
+    ],
+    [
+     "AAAAAAAAKJHBAAAA",
+     "Roderick",
+     "Ballard"
+    ],
+    [
+     "AAAAAAAALFNAAAAA",
+     "David",
+     "Gonzalez"
+    ],
+    [
+     "AAAAAAAAPCDAAAAA",
+     "Ella",
+     "Martinez"
+    ],
+    [
+     "AAAAAAAAPKJAAAAA",
+     "Gloria",
+     "Schultz"
+    ],
+    [
+     "AAAAAAAAPNBCAAAA",
+     "Ruth",
+     "Murray"
+    ]
+   ]
+  }
+ ],
+ "s14": [
+  {
+   "columns": [
+    "count_star()"
+   ],
+   "rows": [
+    [
+     4789
+    ]
+   ]
+  }
+ ],
+ "s15": [
+  {
+   "columns": [
+    "avg_lines_per_receipt"
+   ],
+   "rows": [
+    [
+     12.01933333
+    ]
+   ]
+  }
+ ],
+ "s16": [
+  {
+   "columns": [
+    "avg_order_net_paid"
+   ],
+   "rows": [
+    [
+     20698.74694
+    ]
+   ]
+  },
+  {
+   "columns": [
+    "avg_order_net_paid"
+   ],
+   "rows": [
+    [
+     20761.09359
+    ]
+   ]
+  }
+ ],
+ "s17": [
+  {
+   "columns": [
+    "receipts"
+   ],
+   "rows": [
+    [
+     3382
+    ]
+   ]
+  },
+  {
+   "columns": [
+    "receipts"
+   ],
+   "rows": [
+    [
+     3450
+    ]
+   ]
+  }
+ ],
+ "s18": [
+  {
+   "columns": [
+    "products"
+   ],
+   "rows": [
+    [
+     900
+    ]
+   ]
+  }
+ ],
+ "s19": [
+  {
+   "columns": [
+    "products"
+   ],
+   "rows": [
+    [
+     104
+    ]
+   ]
+  }
+ ],
+ "s20": [
+  {
+   "columns": [
+    "i_category",
+    "revenue"
+   ],
+   "rows": [
+    [
+     "Children",
+     "11680979.78"
+    ],
+    [
+     "Men",
+     "9598401.52"
+    ],
+    [
+     "Music",
+     "11483604.30"
+    ],
+    [
+     null,
+     "524664.40"
+    ],
+    [
+     "Electronics",
+     "10324238.28"
+    ],
+    [
+     "Sports",
+     "7907182.01"
+    ],
+    [
+     "Jewelry",
+     "10158452.91"
+    ],
+    [
+     "Women",
+     "10000582.68"
+    ],
+    [
+     "Shoes",
+     "8828737.95"
+    ],
+    [
+     "Books",
+     "11731753.70"
+    ],
+    [
+     "Home",
+     "9799531.33"
+    ]
+   ]
+  }
+ ],
+ "s21": [
+  {
+   "columns": [
+    "pct_units_returned"
+   ],
+   "rows": [
+    [
+     5.052141888
+    ]
+   ]
+  },
+  {
+   "columns": [
+    "pct_units_returned"
+   ],
+   "rows": [
+    [
+     4.944596059
+    ]
+   ]
+  }
+ ],
+ "s22": [
+  {
+   "columns": [
+    "net_after_returns"
+   ],
+   "rows": [
+    [
+     "60251579.86"
+    ]
+   ]
+  }
+ ],
+ "s23": [
+  {
+   "columns": [
+    "customers"
+   ],
+   "rows": [
+    [
+     107
+    ]
+   ]
+  }
+ ],
+ "s24": [
+  {
+   "columns": [
+    "c_customer_id",
+    "net_paid"
+   ],
+   "rows": [
+    [
+     "AAAAAAAAPLIBAAAA",
+     "182050.81"
+    ],
+    [
+     "AAAAAAAACBACAAAA",
+     "153321.29"
+    ],
+    [
+     "AAAAAAAAMMGBAAAA",
+     "149778.26"
+    ],
+    [
+     "AAAAAAAAIGJAAAAA",
+     "146729.95"
+    ],
+    [
+     "AAAAAAAADHDCAAAA",
+     "138510.65"
+    ]
+   ]
+  }
+ ],
+ "s25": [
+  {
+   "columns": [
+    "store_returns",
+    "catalog_returns",
+    "web_returns"
+   ],
+   "rows": [
+    [
+     "5113824.12",
+     "3677666.49",
+     "1834884.24"
+    ]
+   ]
+  }
+ ],
+ "s26": [
+  {
+   "columns": [
+    "undated_revenue"
+   ],
+   "rows": [
+    [
+     "12552285.49"
+    ]
+   ]
+  }
+ ],
+ "s27": [
+  {
+   "columns": [
+    "preferred",
+    "not_preferred",
+    "unknown"
+   ],
+   "rows": [
+    [
+     "43995792.49",
+     "44727311.68",
+     "4414654.57"
+    ]
+   ]
+  }
+ ],
+ "s28": [
+  {
+   "columns": [
+    "d_year",
+    "returns"
+   ],
+   "rows": [
+    [
+     null,
+     1005
+    ],
+    [
+     1998,
+     3137
+    ],
+    [
+     1999,
+     5508
+    ],
+    [
+     2000,
+     5547
+    ],
+    [
+     2001,
+     5578
+    ],
+    [
+     2002,
+     5533
+    ],
+    [
+     2003,
+     2396
+    ]
+   ]
+  }
+ ],
+ "s29": [
+  {
+   "columns": [
+    "net_paid"
+   ],
+   "rows": [
+    [
+     "9626092.70"
+    ]
+   ]
+  }
+ ],
+ "s30": [
+  {
+   "columns": [
+    "customers"
+   ],
+   "rows": [
+    [
+     60
+    ]
+   ]
+  }
+ ],
+ "s31": [
+  {
+   "columns": [
+    "weekend_revenue"
+   ],
+   "rows": [
+    [
+     "29829638.85"
+    ]
+   ]
+  }
+ ],
+ "s32": [
+  {
+   "columns": [
+    "units"
+   ],
+   "rows": [
+    [
+     592480
+    ]
+   ]
+  }
+ ],
+ "s33": [
+  {
+   "columns": [
+    "discount_pct"
+   ],
+   "rows": [
+    [
+     49.90100237
+    ]
+   ]
+  },
+  {
+   "columns": [
+    "discount_pct"
+   ],
+   "rows": [
+    [
+     49.89333736
+    ]
+   ]
+  }
+ ],
+ "s34": [
+  {
+   "columns": [
+    "electronics_pct"
+   ],
+   "rows": [
+    [
+     10.77182889
+    ]
+   ]
+  }
+ ],
+ "s35": [
+  {
+   "columns": [
+    "lines"
+   ],
+   "rows": [
+    [
+     0
+    ]
+   ]
+  }
+ ],
+ "s36": [
+  {
+   "columns": [
+    "i_item_id",
+    "revenue"
+   ],
+   "rows": []
+  }
+ ],
+ "s37": [],
+ "s38": [],
+ "s39": [],
+ "s40": []
+}
