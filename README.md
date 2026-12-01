@@ -73,6 +73,15 @@ DataFusion) and writes `RESULTS.md`. Runs that reached the outcome, three runs p
 | 40 more, used to develop the second round | 71 of 120 | 80 of 120 | 101 of 120 | 84 of 120 |
 | 30 sealed, run only after the code was tagged | 51 of 90 | 57 of 90 | 72 of 90 | 63 of 90 |
 
+"Shipped, context layer off" is the same code with `--context off`: it has both bug fixes, the one extra
+lookup and the two reading rules in the writer's prompt (use AVG for an average; leave an empty value empty),
+so the difference to "shipped" is the context layer alone.
+
+The scorer changed once, after the second set's first runs: a number the agent's engine cut off after 6
+decimals (0.269342 against 0.2693425179) had been scored wrong. `python -m evals.rescore` scored every saved
+batch again by the same rule; three verdicts changed, all on that one question. The label misses of the first
+set were not loosened.
+
 The first set stopped separating versions: of the first round's 15 misses on it, 6 were right numbers under
 a label the agent had invented and 6 were questions that read two ways (`analysis/failure_labels.csv`).
 That is why the other two sets were written. The second set was developed against, so its number flatters
