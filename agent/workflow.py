@@ -130,42 +130,63 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog) -> dict:
     if tables is None:
         return {"outcome": "failed", "answer": "Failed: the model did not pick usable tables."}
 
-    # 2 look up the columns of the picked tables
-    if layer:  # columns with where they point and what they mean, then the notes that apply to these tables
-        cards = _tool(log, "lookup", "context_lookup", {"tables": tables},
-                      lambda: layer.cards(tables) + "\n\nNotes:\n- " + "\n- ".join(layer.notes_for(tables)))
-    else:
-        cards = _tool(log, "lookup", "catalog_lookup", {"tables": tables}, lambda: catalog.cards(tables))
-
-    # 3 plan + SQL, 4 check, 5 run. A failed check sends the complaint back to step 3.
-    parts = [{"role": "system", "origin": "static", "text": WRITE_PROMPT}, ask,
-             {"role": "user", "origin": "context" if layer else "catalog", "text": "Columns:\n" + cards}]
     last_complaint, asked_about_values = None, False
-    for attempt in range(1 + config.MAX_SQL_RETRIES):
-        draft = parse_json(llm.chat(log, "write_sql", parts))
-        sql = draft.get("sql") if isinstance(draft, dict) else None
-        if isinstance(draft, dict):
-            log.event("plan", answerable=sql is not None, tables=tables, approach=str(draft.get("plan", "")),
-                      attempt=attempt + 1)
-        if isinstance(draft, dict) and "sql" in draft and sql is None:
-            return {"outcome": "refused", "answer": "Cannot answer: " + str(draft.get("plan", "no reason given"))}
-        if not isinstance(sql, str) or not sql.strip():
-            sql = ""
-            complaint = _fail(log, "write_sql", "reply_has_sql", "The reply was not the JSON form asked for.")
+    for lookup_round in (1, 2):
+        # 2 look up the columns of the picked tables
+        if layer:  # columns with where they point and what they mean, then the notes that apply to these tables
+            cards = _tool(log, "lookup", "context_lookup", {"tables": tables},
+                          lambda: layer.cards(tables) + "\n\nNotes:\n- " + "\n- ".join(layer.notes_for(tables)))
         else:
-            sql = sql.strip().rstrip(";")
-            final, complaint, asked = _check_and_run(sql, question, sandbox, catalog, log, not asked_about_values)
-            asked_about_values = asked_about_values or asked
-            if final:
-                return final
-        if complaint == last_complaint:  # the logs show the same failure three times in a row (set2, s29)
-            complaint += " This is the same failure as on the last attempt: the same approach will fail again."
-        else:
-            last_complaint = complaint
-        parts = parts + [{"role": "user", "origin": "model", "text": "Your previous query:\n" + sql},
-                         {"role": "user", "origin": "validator", "text": complaint + " Fix it and reply in the same JSON form."}]
+            cards = _tool(log, "lookup", "catalog_lookup", {"tables": tables}, lambda: catalog.cards(tables))
+
+        # 3 plan + SQL, 4 check, 5 run. A failed check sends the complaint back to step 3.
+        parts = [{"role": "system", "origin": "static", "text": WRITE_PROMPT}, ask,
+                 {"role": "user", "origin": "context" if layer else "catalog", "text": "Columns:\n" + cards}]
+        more_tables = []
+        for attempt in range(1 + config.MAX_SQL_RETRIES):
+            draft = parse_json(llm.chat(log, "write_sql", parts))
+            sql = draft.get("sql") if isinstance(draft, dict) else None
+            if isinstance(draft, dict):
+                log.event("plan", answerable=sql is not None, tables=tables, approach=str(draft.get("plan", "")),
+                          attempt=attempt + 1)
+            if isinstance(draft, dict) and "sql" in draft and sql is None:
+                # Step 1 picks tables from their names alone and sometimes leaves one out (set2 s07: the address
+                # table). If the writer says what is missing and names a table or column the lakehouse has,
+                # that table is looked up and the writer is asked once more. One extra lookup at most.
+                said = str(draft.get("plan", ""))
+                more_tables = [t for t in _named_tables(said, catalog) if t not in tables] if lookup_round == 1 else []
+                if more_tables:
+                    log.event("gate", step="lookup", check="writer_has_the_tables_it_needs", passed=False,
+                              complaint=said, added=more_tables)
+                    tables = tables + more_tables
+                    break
+                return {"outcome": "refused", "answer": "Cannot answer: " + (said or "no reason given")}
+            if not isinstance(sql, str) or not sql.strip():
+                sql = ""
+                complaint = _fail(log, "write_sql", "reply_has_sql", "The reply was not the JSON form asked for.")
+            else:
+                sql = sql.strip().rstrip(";")
+                final, complaint, asked = _check_and_run(sql, question, sandbox, catalog, log, not asked_about_values)
+                asked_about_values = asked_about_values or asked
+                if final:
+                    return final
+            if complaint == last_complaint:  # the logs show the same failure three times in a row (set2, s29)
+                complaint += " This is the same failure as on the last attempt: the same approach will fail again."
+            else:
+                last_complaint = complaint
+            parts = parts + [{"role": "user", "origin": "model", "text": "Your previous query:\n" + sql},
+                             {"role": "user", "origin": "validator", "text": complaint + " Fix it and reply in the same JSON form."}]
+        if not more_tables:
+            break
     return {"outcome": "failed", "answer": "Failed: no query passed the checks after "
                                            f"{1 + config.MAX_SQL_RETRIES} attempts."}
+
+
+def _named_tables(text: str, catalog) -> list:
+    """Tables of the lakehouse that a text names, directly or through one of their columns."""
+    words = set(re.findall(r"[a-z_][a-z_0-9]*", text.lower()))
+    return [name for name, info in sorted(catalog.tables.items())
+            if name in words or any(c["name"] in words for c in info["columns"])]
 
 
 def _fail(log, step: str, check: str, complaint: str) -> str:

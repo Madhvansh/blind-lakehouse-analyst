@@ -99,7 +99,8 @@
   "customer.c_preferred_cust_flag": {"says": "yes/no flag"},
   "customer.c_customer_id": {"says": "the customer's own id (one per customer)"},
   "item.i_item_id": {"says": "the product's own id; it repeats, one row per record of the product"},
-  "item.i_current_price": {"says": "price on this record of the product"},
+  "item.i_current_price": {"says": "the price written on this record. Despite the name it is filled on earlier records too; using it does not limit a query to current records",
+   "check": "SELECT CASE WHEN count(*) > 0 THEN 0 ELSE 1 END FROM item WHERE i_rec_end_date IS NOT NULL AND i_current_price IS NOT NULL"},
   "household_demographics.hd_buy_potential": {"says": "yearly buying potential, stored as a text band"},
   "household_demographics.hd_dep_count": {"says": "number of dependants"},
   "household_demographics.hd_vehicle_count": {"says": "number of vehicles"},
@@ -111,7 +112,7 @@
  },
  "notes": [
   {"id": "return_matches_sale", "when_tables_any_pair": [["store_sales", "store_returns"], ["catalog_sales", "catalog_returns"], ["web_sales", "web_returns"]],
-   "says": "A return row belongs to exactly one sale line: match on the item AND the receipt or order number. Matching on the number alone multiplies rows. To net returns from sales, LEFT JOIN returns to the sale lines on both columns; a sale with no return must stay.",
+   "says": "A return row belongs to exactly one sale line: match on the item AND the receipt or order number. Matching on the number alone multiplies rows. Only when a question asks for sales net of returns, or for returned and unreturned sales together: LEFT JOIN returns to the sale lines, so a sale with no return stays. When a question asks only about sales that were returned, use an inner join.",
    "check": "SELECT (SELECT count(*) FROM store_returns r WHERE NOT EXISTS (SELECT 1 FROM store_sales s WHERE s.ss_item_sk = r.sr_item_sk AND s.ss_ticket_number = r.sr_ticket_number)) + (SELECT count(*) FROM catalog_returns r WHERE NOT EXISTS (SELECT 1 FROM catalog_sales s WHERE s.cs_item_sk = r.cr_item_sk AND s.cs_order_number = r.cr_order_number)) + (SELECT count(*) FROM web_returns r WHERE NOT EXISTS (SELECT 1 FROM web_sales s WHERE s.ws_item_sk = r.wr_item_sk AND s.ws_order_number = r.wr_order_number))"},
   {"id": "channels_apart", "when_tables_at_least_two_of": ["store_sales", "catalog_sales", "web_sales"],
    "says": "store_sales, catalog_sales and web_sales share no row key. Joining two of them on a customer or an item pairs every row of one with every matching row of the other, and totals multiply. Total each channel in its own subquery, then combine the subtotals.",

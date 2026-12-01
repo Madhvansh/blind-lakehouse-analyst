@@ -22,9 +22,12 @@ NOTES = config.ROOT / "context" / "notes.json"
 CODEBOOK = config.ROOT / "context" / "codebook.json"   # plain words for stored codes: local only, never sent
 BUILT = config.LAKE / "context.json"
 LEGEND = ("How to read the column lines. 'a -> T.k' says column a points at key k of table T: join on exactly that "
-          "pair. 'coded' says the column stores short codes or fixed spellings: compare it with = or IN and the "
-          "plain word the question uses (a state by its full name, yes or no for a flag). The word is translated "
-          "to the stored code after you answer, on our side. Do not guess a code.")
+          "pair. Columns ending in _sk are internal keys for joining; when a question asks to show an ID, show the "
+          "_id column of the table the key points at. 'coded' says the column stores short codes or fixed "
+          "spellings. You do not need to know them: compare the column with = or IN and the plain words the "
+          "question uses (a state by its full name, yes or no for a flag, a band such as 'more than 10000'), and "
+          "the words are translated to the stored codes on our side after you answer. Never decline a question "
+          "because a code is unknown, and do not guess a code.")
 
 
 def _holds(con, sql) -> bool:
@@ -181,8 +184,9 @@ class Context:
             if name in self.data["history"]:
                 h = self.data["history"][name]
                 head += (f" Keeps earlier records: {h['rows']:,} rows describe {h['entities']:,} distinct {h['id']}. "
-                         f"The current record of each has an empty {h['end']}. To count the real things, count "
-                         f"distinct {h['id']}.")
+                         f"To count the real things, count distinct {h['id']}. The current record of each has an "
+                         f"empty {h['end']}: filter on that only when the question asks how something is today "
+                         f"(currently, now). Otherwise use every record.")
             lines = [head]
             for c in t["columns"]:
                 line = f"  {c['name']} {c['type']}"

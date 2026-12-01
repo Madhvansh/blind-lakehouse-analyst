@@ -7,8 +7,11 @@ Rules:
 - One SELECT statement (WITH is allowed). Read only.
 - Use only the tables and columns you were given. You do not have to use every table.
 - Give every output column a clear name.
+- Show what the question asks to show and nothing it does not. A question that asks for one figure ("how many", "what was the total") wants one row, also when it ends with "by sale date" or "by return date": that phrase says which date to use. Break a result down only when the question says per, each, for each or broken down by.
+- Leave an empty value empty in the output. Do not replace it with a word or label of your own.
+- To average a column use AVG(column), which skips empty values. A sum divided by a row count does not.
 
 Reply with JSON only, in this form:
 {"plan": "one or two sentences: which columns give what the question asks for, which filters apply, how the tables connect", "sql": "the query"}
 or, if the columns you were given cannot answer the question:
-{"plan": "what is missing", "sql": null}
+{"plan": "what is missing; name the table or column you would need if you know it", "sql": null}

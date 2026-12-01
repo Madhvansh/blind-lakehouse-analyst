@@ -9,7 +9,7 @@ Rules, in plain words:
 tests/test_score.py changes each reference answer slightly and checks that this file notices.
 """
 import re
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal, InvalidOperation
 
 NUMBER = re.compile(r"^-?\d+(\.\d+)?([eE][-+]?\d+)?$")
 
@@ -35,8 +35,12 @@ def same_value(agent, ref) -> bool:
         return left == right
     if abs(a - r) <= (Decimal("0.005") if abs(r) >= 1 else Decimal("0.0000005")):
         return True
-    places = -a.as_tuple().exponent  # the agent may have rounded: accept 2 or more decimals
-    return places >= 2 and r.quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP) == a
+    # The agent may show fewer decimals than the reference: accept 2 or more, rounded or cut off. Cut off was
+    # added after the second question set: the agent's engine cuts a divided decimal at 6 places where the
+    # reference engine keeps 10 digits, and 0.269342 against 0.2693425179 was scored wrong (set2 s04).
+    places = -a.as_tuple().exponent
+    unit = Decimal(1).scaleb(-places)
+    return places >= 2 and a in (r.quantize(unit, rounding=ROUND_HALF_UP), r.quantize(unit, rounding=ROUND_DOWN))
 
 
 def same_result(agent: dict, ref: dict, ordered: bool) -> bool:
