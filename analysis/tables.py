@@ -92,7 +92,8 @@ def load(batches: list) -> SessionContext:
                                             "wait_ms": e["wait_ms"]})
     ctx = SessionContext()
     for name, fields in SCHEMAS.items():
-        ctx.register_record_batches(name, [pa.Table.from_pylist(rows[name], schema=pa.schema(fields)).to_batches()])
+        # One record batch per table, even when it has no rows (a batch with no retries is a normal case).
+        ctx.register_record_batches(name, [[pa.RecordBatch.from_pylist(rows[name], schema=pa.schema(fields))]])
     return ctx
 
 

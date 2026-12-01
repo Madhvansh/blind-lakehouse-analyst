@@ -14,9 +14,10 @@ looks at every part that my code built at run time (origin = catalog or validato
 Rule 1 skips all-digit text cells ("192", a street number) because they collide with row counts; rule 4
 covers numbers in catalog text instead. The first version of this scan had no such rule and reported 358
 false findings, every one a street number matching part of a row count.
-Parts with origin = model are the model's own earlier words. They are scanned too, but only for rule 2:
-the model cannot repeat a value it was never sent, so a hit there would mean the boundary is broken.
-Parts typed by the user are not scanned: the user may type whatever they know.
+A value is not counted when the same request also carries it in text the user typed or the model itself
+wrote earlier: repeating a value back to whoever supplied it reveals nothing. Parts with origin = user or
+model are not scanned on their own for the same reason. The model can only repeat what it was sent, and
+everything it is sent that the user did not type is scanned here.
 
 Limits, stated plainly: this is an exact-match scan. It does not catch a value that was transformed
 (rounded, split, translated), and cell values shorter than 3 characters are ignored because they
@@ -79,31 +80,28 @@ def scan(batches: list) -> list:
             if path.name == "results.jsonl":
                 continue
             events = runlog.read(path)
-            question = events[0]["question"]
             result_cells = {str(v) for e in events if e["kind"] == "final" for row in e.get("rows", []) for v in row
                             if v is not None and len(str(v)) >= 4}
             for e in events:
-                if e["kind"] != "model_call":
-                    continue
+                if e["kind"] not in ("model_call", "model_error") or "request" not in e:
+                    continue  # Phase 1 did not log the request of a failed call; later code does
+                # What the user typed and what the model itself wrote earlier. Repeating those back is not a leak.
+                known = " ".join(p["text"] for p in e["request"] if p["origin"] in ("user", "model")).lower()
                 for part in e["request"]:
                     text, origin = part["text"], part["origin"]
                     where = f"{batch}/{path.name} seq {e['seq']} ({origin})"
-                    if origin in ("catalog", "validator"):
-                        if text not in seen:  # the same catalog text is sent in many runs: scan it once
-                            seen[text] = whole_word_hits(text, values)
-                        for value in seen[text]:
-                            if value.lower() not in question.lower():
-                                findings.append((where, "lakehouse text value", value))
+                    if origin not in ("catalog", "validator"):
+                        continue
+                    if text not in seen:  # the same catalog text is sent in many runs: scan it once
+                        seen[text] = whole_word_hits(text, values)
+                    found = [("lakehouse text value", v) for v in seen[text]]
+                    found += [("cell of this run's result", c) for c in whole_word_hits(text, result_cells)]
                     if origin == "validator":
-                        for number in re.findall(r"\d+\.\d+|\d{5,}", text):
-                            findings.append((where, "number in validator text", number))
-                    if origin == "catalog":
-                        for number in stray_numbers(text, counts):
-                            findings.append((where, "number in catalog text that is not a catalog count", number))
-                    if origin in ("catalog", "validator", "model"):
-                        for cell in whole_word_hits(text, result_cells):
-                            if cell.lower() not in question.lower():
-                                findings.append((where, "cell of this run's result", cell))
+                        found += [("number in validator text", n) for n in re.findall(r"\d+\.\d+|\d{5,}", text)]
+                    else:
+                        found += [("number in catalog text that is not a catalog count", n)
+                                  for n in stray_numbers(text, counts)]
+                    findings += [(where, kind, value) for kind, value in found if value.lower() not in known]
     return findings
 
 

@@ -3,7 +3,8 @@
   1 pick tables  model  reads the question and the table list; picks tables or says "cannot answer"
   2 look up      code   fetches the column cards of the picked tables from the catalog
   3 plan + SQL   model  with the columns in view, states a plan and writes one SELECT
-  4 check        code   the engine plans the query read-only; a failure goes back to step 3 as a complaint
+  4 check        code   the engine plans the query read-only, then literals.py checks that the text values
+                        in it exist in the data; a failure goes back to step 3 as a complaint
   5 run          code   runs the query, then runs it again and compares the two results
   6 answer       code   formats the result. No model call here: the model never sees a row or a result.
 
@@ -18,7 +19,7 @@ import re
 import subprocess
 import time
 
-from . import config
+from . import config, literals
 from .llm import LLM, parse_json
 from .runlog import RunLog
 
@@ -106,7 +107,7 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog) -> dict:
     # 3 plan + SQL, 4 check, 5 run. A failed check sends the complaint back to step 3.
     parts = [{"role": "system", "origin": "static", "text": WRITE_PROMPT}, ask,
              {"role": "user", "origin": "catalog", "text": "Columns:\n" + cards}]
-    names = catalog.names()
+    missing = []
     for attempt in range(1 + config.MAX_SQL_RETRIES):
         draft = parse_json(llm.chat(log, "write_sql", parts))
         sql = draft.get("sql") if isinstance(draft, dict) else None
@@ -116,31 +117,54 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog) -> dict:
         if isinstance(draft, dict) and "sql" in draft and sql is None:
             return {"outcome": "refused", "answer": "Cannot answer: " + str(draft.get("plan", "no reason given"))}
         if not isinstance(sql, str) or not sql.strip():
-            complaint, sql = "The reply was not the JSON form asked for.", ""
-            log.event("gate", step="write_sql", check="reply_has_sql", passed=False, complaint=complaint)
+            sql, missing = "", []
+            complaint = _fail(log, "write_sql", "reply_has_sql", "The reply was not the JSON form asked for.")
         else:
             sql = sql.strip().rstrip(";")
-            checked = _tool(log, "check", "sql_check", {"sql": sql}, lambda: sandbox.check(sql))
-            if checked["ok"]:
-                log.event("gate", step="check", check="engine_accepts_read_only_query", passed=True)
-                result = _tool(log, "run", "run_sql", {"sql": sql}, lambda: sandbox.run(sql))
-                if result["ok"]:
-                    again = _tool(log, "run", "run_sql_again", {"sql": sql}, lambda: sandbox.run(sql))
-                    same = again.get("fingerprint") == result["fingerprint"]
-                    log.event("gate", step="run", check="second_run_gives_same_result", passed=same)
-                    return {"outcome": "answered", "answer": render_answer(result), "sql": sql,
-                            "columns": result["columns"], "rows": result["rows"], "row_count": result["row_count"],
-                            "fingerprint": result["fingerprint"], "second_run_same": same}
-                complaint = "The query failed while running: " + clean_error(result["error"], sql, names)
-                log.event("gate", step="run", check="query_runs", passed=False, complaint=complaint)
-            else:
-                complaint = "The engine rejected the query: " + clean_error(checked["error"], sql, names)
-                log.event("gate", step="check", check="engine_accepts_read_only_query", passed=False,
-                          complaint=complaint)
+            final, complaint, missing = _check_and_run(sql, sandbox, catalog, log)
+            if final:
+                return final
         parts = parts + [{"role": "user", "origin": "model", "text": "Your previous query:\n" + sql},
                          {"role": "user", "origin": "validator", "text": complaint + " Fix it and reply in the same JSON form."}]
+    if missing:  # the model could not fix a text value it cannot see: show the stored values to the user
+        return {"outcome": "refused", "answer": literals.explain_to_user(missing), "missing_values": missing}
     return {"outcome": "failed", "answer": "Failed: no query passed the checks after "
                                            f"{1 + config.MAX_SQL_RETRIES} attempts."}
+
+
+def _fail(log, step: str, check: str, complaint: str) -> str:
+    log.event("gate", step=step, check=check, passed=False, complaint=complaint)
+    return complaint
+
+
+def _check_and_run(sql: str, sandbox, catalog, log):
+    """Steps 4 and 5 for one query. Returns (final answer, None, []) or (None, complaint for the model, missing)."""
+    names = catalog.names()
+    checked = _tool(log, "check", "sql_check", {"sql": sql}, lambda: sandbox.check(sql))
+    if not checked["ok"]:
+        return None, _fail(log, "check", "engine_accepts_read_only_query",
+                           "The engine rejected the query: " + clean_error(checked["error"], sql, names)), []
+    log.event("gate", step="check", check="engine_accepts_read_only_query", passed=True)
+
+    # The guard: do the text values in the query exist in the data? Checked here, never shown to the model.
+    guard = _tool(log, "check", "text_value_check", {"sql": sql}, lambda: literals.check(sql, catalog, sandbox))
+    if not guard["ok"]:
+        return None, _fail(log, "check", "text_values_exist_in_data", literals.complaint(guard["missing"])), guard["missing"]
+    log.event("gate", step="check", check="text_values_exist_in_data", passed=True, repaired=len(guard["repairs"]))
+    sql = guard["sql"]
+
+    result = _tool(log, "run", "run_sql", {"sql": sql}, lambda: sandbox.run(sql))
+    if not result["ok"]:
+        return None, _fail(log, "run", "query_runs",
+                           "The query failed while running: " + clean_error(result["error"], sql, names)), []
+    again = _tool(log, "run", "run_sql_again", {"sql": sql}, lambda: sandbox.run(sql))
+    same = again.get("fingerprint") == result["fingerprint"]
+    log.event("gate", step="run", check="second_run_gives_same_result", passed=same)
+    notes = [f"Note: '{r['value']}' was read as the stored value '{r['stored']}' ({r['table']}.{r['column']})."
+             for r in guard["repairs"]]
+    return {"outcome": "answered", "answer": "\n".join([render_answer(result)] + notes), "sql": sql,
+            "columns": result["columns"], "rows": result["rows"], "row_count": result["row_count"],
+            "fingerprint": result["fingerprint"], "second_run_same": same, "repairs": guard["repairs"]}, None, []
 
 
 def answer(question: str, llm: LLM, sandbox, catalog, runs_dir=config.RUNS, label: str = "",
