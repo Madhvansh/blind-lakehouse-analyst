@@ -82,10 +82,26 @@ def cmd_replay(args):
     print("log:", new["log"])
 
 
+def cmd_demo(args):
+    """No API key needed: replay the bundled recorded run, print its whole log, then verify its answer."""
+    logs = sorted((config.RUNS / "demo").glob("*.jsonl"))
+    if not logs:
+        sys.exit("no recorded run in runs/demo")
+    args.log, args.out = str(logs[0]), str(config.RUNS / "demo_replay")
+    print(f"Replaying {logs[0].name}: model replies come from the recording, the SQL runs for real.\n")
+    cmd_replay(args)
+    newest = max((config.RUNS / "demo_replay").glob("*.jsonl"), key=lambda p: p.stat().st_mtime)
+    print("\n" + runlog.render(runlog.read(newest)) + "\n")
+    args.log = str(newest)
+    cmd_verify(args)
+
+
 def main():
     parser = argparse.ArgumentParser(prog="python -m agent", description=config.OUTCOME)
     sub = parser.add_subparsers(dest="command", required=True)
     sub.add_parser("setup", help="build the lakehouse and its catalog").set_defaults(run=cmd_setup)
+    sub.add_parser("demo", help="replay a recorded run with no API key, show its log, verify it").set_defaults(
+        run=cmd_demo, provider="groq", model=None)
     ask = sub.add_parser("ask", help="answer one question")
     ask.add_argument("question")
     ask.set_defaults(run=cmd_ask)

@@ -1,0 +1,79 @@
+"""Recomputes every number quoted in the README and the design document from the run logs.
+
+    python -m analysis.report          writes RESULTS.md
+
+Nothing here is typed by hand: each section is a saved SQL query over the logs (analysis/NN_*.sql, run by
+DataFusion, the same engine the agent queries) or a small script, followed by its output.
+"""
+import contextlib
+import io
+import sys
+
+from agent import config
+
+from . import egress, guessed_values, plans_before_lookup, tables
+
+FREE_KEY = ["phase1", "fix_rate_limit", "phase2"]
+PHASE1 = ["phase1", "phase1_4keys"]
+BASE, PLAN, GUARD = (["base_r1", "base_r2", "base_r3"], ["plan_r1", "plan_r2", "plan_r3"],
+                     ["guard_r1", "guard_r2", "guard_r3"])
+LOOP, SHOWN = ["loop_r1", "loop_r2", "loop_r3"], ["values_shown_r1", "values_shown_r2", "values_shown_r3"]
+
+SECTIONS = [
+    ("1. The same command on one free key: Phase 1, after the rate-limit fix, final Phase 2 code",
+     "sql", "08_batches_side_by_side.sql", FREE_KEY),
+    ("2. Where the time of those batches went", "sql", "02_where_time_goes.sql", FREE_KEY),
+    ("3. Bug 1, hypothesis 1 (killed): the retry ignores the provider's wait hint",
+     "sql", "06_rate_limit_hint_was_obeyed.sql", ["phase1"]),
+    ("4. Bug 1, hypothesis 3 (confirmed): parallel runs spend the refill a waiting run needs",
+     "sql", "07_siblings_spent_the_refill.sql", PHASE1),
+    ("5. Bug 2 evidence: what Phase 1 plans named before any column was looked up",
+     "script", plans_before_lookup.main, PHASE1),
+    ("6. Feature evidence: Phase 1 answers that used a text value the data does not hold",
+     "script", guessed_values.main, PHASE1),
+    ("7. The same check after the plan fix and before the guard", "script", guessed_values.main, PLAN),
+    ("8. Versions compared, three runs of 36 questions each, same model on the paid route",
+     "sql", "10_versions_compared.sql", BASE + PLAN + GUARD + LOOP + SHOWN),
+    ("9. Question by question: what each change fixed and what it broke",
+     "sql", "09_question_by_question.sql", BASE + PLAN + GUARD),
+    ("10. Final agent by kind of question (three runs)", "sql", "11_by_question_set.sql", GUARD),
+    ("11. Tokens by step, Phase 1 and final", "sql", "03_tokens_by_step.sql", ["phase1", "phase2"]),
+    ("12. What the model was sent, by origin, Phase 1 and final", "sql", "04_what_was_sent.sql", ["phase1", "phase2"]),
+    ("13. Privacy scan of every request the shipped agent sent",
+     "scan", None, PHASE1 + ["fix_rate_limit", "phase2"] + BASE + PLAN + GUARD),
+    ("14. The scan on the experiment that sends stored values on purpose (it must find them)", "scan", None, SHOWN[:1]),
+]
+
+
+def run_section(kind, what, batches) -> str:
+    batches = [b for b in batches if (config.RUNS / b).exists()]
+    if not batches:
+        return "(batch not present)"
+    if kind == "sql":
+        sql = (config.ROOT / "analysis" / what).read_text(encoding="utf-8")
+        return f"-- analysis/{what} over {', '.join(batches)}\n" + tables.show(tables.load(batches), sql)
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        if kind == "script":
+            what(batches)
+        else:
+            found = egress.scan(batches)
+            kinds = {}
+            for _, k, _ in found:
+                kinds[k] = kinds.get(k, 0) + 1
+            print(f"python -m analysis.egress {' '.join(batches)}")
+            print("CLEAN: no row or result value was sent" if not found else f"{len(found)} findings: {kinds}")
+    return out.getvalue().rstrip()
+
+
+def main() -> None:
+    parts = ["# Results\n", "Written by `python -m analysis.report`. Every number comes from the run logs in `runs/`.\n"]
+    for title, kind, what, batches in SECTIONS:
+        parts.append(f"## {title}\n\n```\n{run_section(kind, what, batches)}\n```\n")
+    (config.ROOT / "RESULTS.md").write_text("\n".join(parts), encoding="utf-8", newline="\n")
+    print("wrote RESULTS.md")
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    main()
