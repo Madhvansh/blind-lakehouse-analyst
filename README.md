@@ -85,7 +85,7 @@ How to read the table, and what it does not show:
 - Round 3's column is the first version of its fix (commit `df4aa04`, tag `round3-first-fix`). It is NOT the
   code in this repository. The first fix went in together with a hint in the table prompt and two rules for
   the writer, and the three were not measured apart. Its own logs showed a cost, the hint was removed and
-  the check reworded, and that final code has been run on 19 of the 130 questions only (25 with a later
+  the check reworded, and that final code has been run on 19 of the 130 questions only (21 with a later
   batch of 6): my paid budget had ended. See "Third round" below.
 - On the two sets round 3 was not developed on, its gain is inside the noise: 76 against 74 and 62 against
   63 for the round 2 code run the same day (`RESULTS.md` section 35). What it changed is the kind of miss:
@@ -162,7 +162,7 @@ Measured and not shipped:
 
 ## Phase 2: what the logs showed
 
-I went through Phase 2 three times. Each round starts from the logs of the version before it.
+Phase 2 was done three times. Each round starts from the logs of the version before it.
 
 ### Third round (the round 2 agent's own logs)
 
@@ -194,7 +194,7 @@ likely to act (14 that must be refused, 5 that used to be refused needlessly), t
 On the other 111 questions the final code has not been run.
 
 Fixes I rejected. Adding "manager" to the item sentence: the next unmentioned column fails the same way.
-Showing every column name on every question: about 1,300 more tokens each time; the check spends them only
+Showing every column name on every question: about 2,000 more tokens each time; the check spends them only
 when the model refuses, about one question in seven. Taking the right to refuse away from step 1: the
 writer is the step that invents stand-ins.
 
@@ -355,7 +355,7 @@ runs/                the logs of every batch quoted above
 
 ## What is not built
 
-- The code in this repository has been run on 25 of the 130 questions. The three-run numbers of round 3
+- The code in this repository has been run on 21 of the 130 questions. The three-run numbers of round 3
   belong to its first fix.
 - The arithmetic that profiling finds is not measured on the questions and is off by default. So is the
   memory.
