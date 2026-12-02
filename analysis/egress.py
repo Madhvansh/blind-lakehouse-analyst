@@ -87,7 +87,8 @@ def scan(batches: list) -> list:
                         found += [("number in validator text", n) for n in re.findall(r"\d+\.\d+|\d{5,}", text)]
                     elif origin == "memory":  # accepted queries of earlier runs: no quoted value, no long number
                         queries = " ".join(re.findall(r"Query: (.*?)(?=\s+\d+\. Question:|\Z)", text, re.S))
-                        found += [("quoted value in memory text", q) for q in re.findall(r"'([^'?][^']*)'", queries)]
+                        quoted = re.findall(r"'((?:[^']|'')*)'", queries)  # each quoted value in turn
+                        found += [("quoted value in memory text", q) for q in quoted if q != "?"]
                         found += [("number in memory text", n) for n in re.findall(r"\d+\.\d+|\d{4,}", text)]
                     else:
                         found += [(f"number in {origin} text that is not a catalog count", n)

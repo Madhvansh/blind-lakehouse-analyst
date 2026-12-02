@@ -24,10 +24,10 @@ def stored(catalog):
 
 
 def test_values_are_removed_from_a_query_and_names_are_not():
-    sql = "SELECT s_state, SUM(ss_net_paid) / 100.0 FROM store_sales JOIN store ON ss_store_sk = s_store_sk " \
+    sql = "SELECT s_state, SUM(ss_net_paid) / 100.0 AS paid_2001 FROM store_sales JOIN store ON ss_store_sk = s_store_sk " \
           "WHERE s_state = 'TN' AND d_year = 2001 AND note = 'it''s' GROUP BY s_state LIMIT 10"
     assert memory.skeleton(sql) == (
-        "SELECT s_state, SUM(ss_net_paid) / ? FROM store_sales JOIN store ON ss_store_sk = s_store_sk "
+        "SELECT s_state, SUM(ss_net_paid) / ? AS paid_N FROM store_sales JOIN store ON ss_store_sk = s_store_sk "
         "WHERE s_state = '?' AND d_year = ? AND note = '?' GROUP BY s_state LIMIT 10")
 
 

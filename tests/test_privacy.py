@@ -112,3 +112,28 @@ def test_planning_never_puts_a_stored_value_into_an_error():
                 assert privacy.whole_word_hits(checked["error"], values) == [], sql
     finally:
         sandbox.close()
+
+
+def test_no_text_that_code_writes_for_the_model_holds_a_stored_value():
+    """Every sentence my own code can put into a request at run time, read for stored values.
+    Three times an ordinary word of mine turned out to be a cell value of this data: reviewed sentences in
+    round 2 ("tables", "business", "second"), the header of the examples experiment ("Each", "All") and the
+    instruction of the refusal check ("tables" again). A build refused the first two. The third was found
+    only by the scan, after it had been sent in 84 requests. This test is what should have caught it."""
+    from agent import literals, memory, privacy
+    values = privacy.lake_text_values(Catalog().names())
+    complaint = literals.complaint(
+        [{"table": "store", "column": "s_state", "value": "x", "distinct": 1}],
+        [{"table": "store", "column": "s_state", "value": "x", "wrapped": "lower"},
+         {"table": "store", "column": "s_state", "value": "x"}])
+    for text in list(workflow.FIXED_TEXTS) + [memory.HEAD, complaint]:
+        assert not privacy.whole_word_hits(text, values), text
+
+
+def test_the_scan_reads_each_quoted_value_of_memory_text_in_turn():
+    """My first rule for this text paired the closing quote of one value with the opening quote of the next
+    and reported the SQL between them as a value (870 false findings in RESULTS.md before it was fixed)."""
+    import re
+    queries = "SELECT '?' AS channel, SUM(a) FROM t WHERE b = '?' AND c = 'kept'"
+    assert [q for q in re.findall(r"'((?:[^']|'')*)'", queries) if q != "?"] == ["kept"]
+

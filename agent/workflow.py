@@ -153,8 +153,7 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog, leave_out: st
         if tables and not unknown:
             log.event("gate", step="pick_tables", check="picked_tables_exist", passed=True)
             break
-        complaint = (f"These tables do not exist: {unknown}. Choose only from the list."
-                     if unknown else "The reply was not the JSON form asked for.")
+        complaint = (NO_SUCH.format(names=unknown) if unknown else NOT_JSON)
         log.event("gate", step="pick_tables", check="picked_tables_exist", passed=False, complaint=complaint)
         parts = parts + [{"role": "user", "origin": "validator", "text": complaint}]
         tables = None
@@ -200,7 +199,7 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog, leave_out: st
                 return {"outcome": "refused", "answer": "Cannot answer: " + (said or "no reason given")}
             if not isinstance(sql, str) or not sql.strip():
                 sql = ""
-                complaint = _fail(log, "write_sql", "reply_has_sql", "The reply was not the JSON form asked for.")
+                complaint = _fail(log, "write_sql", "reply_has_sql", NOT_JSON)
             else:
                 sql = sql.strip().rstrip(";")
                 final, complaint, asked = _check_and_run(sql, question, sandbox, catalog, log, not asked_about_values)
@@ -208,11 +207,11 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog, leave_out: st
                 if final:
                     return final
             if complaint == last_complaint:  # the logs show the same failure three times in a row (set2, s29)
-                complaint += " This is the same failure as on the last attempt: the same approach will fail again."
+                complaint += SAME_AGAIN
             else:
                 last_complaint = complaint
             parts = parts + [{"role": "user", "origin": "model", "text": "Your previous query:\n" + sql},
-                             {"role": "user", "origin": "validator", "text": complaint + " Fix it and reply in the same JSON form."}]
+                             {"role": "user", "origin": "validator", "text": complaint + FIX_IT}]
         if not more_tables:
             break
     return {"outcome": "failed", "answer": "Failed: no query passed the checks after "
@@ -228,11 +227,12 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog, leave_out: st
 # A true sentence had been read as a complete one. It is the first guard's mistake from the other side: that
 # one took a value that is not in the data for a spelling mistake; here a column that is not in the
 # description was taken for a column that is not in the data.
-REFUSAL = ("You said the lakehouse cannot answer this, and you had not been shown any column: the table list says "
-           "in one sentence what a row of a table is, it does not list what the table holds. Every column name is "
-           "now above. Check your reason against them. If a column records the very thing you said was missing, "
-           "reply with the tables to look up. A column that is only related to it does not count (a table of "
-           "employees does not tell you what they are paid): then repeat answerable=false with the reason.")
+REFUSAL = ("You said the lakehouse cannot answer this, and you had not been shown any column: the list above says "
+           "in one sentence what a row is, it does not say everything that is stored. Every column name is now "
+           "above. Check your reason against them. If a column records the very thing you said was missing, "
+           "reply with answerable=true and what to look up. A column that is only related to it does not count "
+           "(a list of employees does not tell you what they are paid): then repeat answerable=false with the "
+           "reason.")
 # The first wording of that text ended "If some column could hold what the question asks for, reply with the
 # tables to look up", and the table prompt had gained the hint "when a table could plausibly hold what is
 # asked, pick it". The logs of that version (runs/set1_r3_*, set2_r3_*) showed what "could" costs: all 13
@@ -241,6 +241,18 @@ REFUSAL = ("You said the lakehouse cannot answer this, and you had not been show
 # web_page.wp_customer_sk, counted pages as visits and answered 0 (q31, 2 of 3 runs). "Days until an order
 # reached the customer's door" was answered with the ship date (s39, 3 of 3 runs). The hint is removed and
 # the check now asks for the very thing that was said to be missing.
+# Both wordings also said "reply with the tables to look up". The privacy scan flagged every request that
+# carried them: "tables" is a stored value in this data (RESULTS.md section 43). It is my word and not a
+# cell, and the scan cannot know that, which is the point of the scan. The word is gone, and
+# tests/test_privacy.py now reads every text this file can send for stored values.
+
+
+NO_SUCH = "These do not exist: {names}. Choose only from the list."
+NOT_JSON = "The reply was not the JSON form asked for."
+SAME_AGAIN = " This is the same failure as on the last attempt: the same approach will fail again."
+FIX_IT = " Fix it and reply in the same JSON form."
+REJECTED, FAILED_RUNNING = "The engine rejected the query: ", "The query failed while running: "
+FIXED_TEXTS = (REFUSAL, NO_SUCH, NOT_JSON, SAME_AGAIN, FIX_IT, REJECTED, FAILED_RUNNING)  # all that code writes itself
 
 
 def _named_tables(text: str, catalog) -> list:
@@ -262,7 +274,7 @@ def _check_and_run(sql: str, question: str, sandbox, catalog, log, may_ask_about
     checked = _tool(log, "check", "sql_check", {"sql": sql}, lambda: sandbox.check(sql))
     if not checked["ok"]:
         return None, _fail(log, "check", "engine_accepts_read_only_query",
-                           "The engine rejected the query: " + explain_rejection(checked["error"])), False
+                           REJECTED + explain_rejection(checked["error"])), False
     log.event("gate", step="check", check="engine_accepts_read_only_query", passed=True)
 
     # The guard: are the text values in the query stored in the data? Checked here, never shown to the model.
@@ -280,7 +292,7 @@ def _check_and_run(sql: str, question: str, sandbox, catalog, log, may_ask_about
     result = _tool(log, "run", "run_sql", {"sql": sql}, lambda: sandbox.run(sql))
     if not result["ok"]:  # the error is cleaned against the model's own query, never the repaired one
         return None, _fail(log, "run", "query_runs",
-                           "The query failed while running: " + clean_error(result["error"], model_sql, names)), False
+                           FAILED_RUNNING + clean_error(result["error"], model_sql, names)), False
     again = _tool(log, "run", "run_sql_again", {"sql": sql}, lambda: sandbox.run(sql))
     same = again.get("fingerprint") == result["fingerprint"]
     log.event("gate", step="run", check="second_run_gives_same_result", passed=same)

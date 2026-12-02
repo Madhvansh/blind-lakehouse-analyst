@@ -54,7 +54,10 @@ def skeleton(sql: str) -> str:
     """The query with its values removed: every quoted value becomes '?', every number with a decimal point
     or four or more digits becomes ?. Names, joins, functions and small counts (LIMIT 10) stay."""
     out = re.sub(r"'(?:[^']|'')*'", "'?'", " ".join(sql.split()))  # on one line: layout is not content
-    return re.sub(r"(?<![A-Za-z_0-9.])(\d+\.\d+|\d{4,})(?![A-Za-z_0-9])", "?", out)
+    out = re.sub(r"(?<![A-Za-z_0-9.])(\d+\.\d+|\d{4,})(?![A-Za-z_0-9])", "?", out)
+    # A year inside a name the model made up (total_2001) came from an earlier question too. The scan found
+    # these in the examples experiment; my first rule had only looked at numbers that stand alone.
+    return re.sub(r"\d{4,}", "N", out)
 
 
 def mask_question(text: str, stored_values) -> str:
