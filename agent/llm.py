@@ -10,6 +10,7 @@ Every request is built from labelled parts. Each part says where its text came f
   validator  a complaint written by code after a check failed
 The full request and the reply go into the run log, so "what did the model see" is answered by the log.
 """
+import collections
 import hashlib
 import itertools
 import json
@@ -163,23 +164,47 @@ class LLM:
         per_minute = settings.get("tokens_per_minute")
         self._budgets = [Budget(per_minute) for _ in keys] if per_minute else None
         self._turn = itertools.count()
+        self._line, self._line_lock = collections.deque(), threading.Lock()  # requests waiting, oldest first
         self._client = httpx.Client(timeout=120)
 
     def _admit(self, log, step: str, need: float) -> int:
-        """Pick a key and, where the provider limits tokens per minute, wait for room in that key's budget."""
-        while True:
-            first = next(self._turn) % len(self._keys)
-            if self._budgets is None:
-                return first
-            wait = self._budgets[first].reserve(need)  # the next key in turn
-            if wait == 0.0:
-                return first
-            for other in range(len(self._keys)):  # else any other key that has room right now
-                if other != first and self._budgets[other].reserve(need) == 0.0:
-                    return other
-            wait += random.uniform(0.05, 0.25)  # jitter: sleeping threads do not all wake in the same instant
-            log.event("budget_wait", step=step, wait_ms=round(wait * 1000), need_tokens=round(need))
-            time.sleep(wait)
+        """Pick a key and, where the provider limits tokens per minute, wait for room in that key's budget.
+
+        Requests are let in in the order they arrived. Until the third round any request that fitted was let
+        in at once. The log of runs/set2_check_r1 (s12) showed what that does to a large request: 4,989
+        tokens on a key that refills 8,000 a minute waited through eight refills, 3.5 minutes, while the
+        other worker's smaller requests took each refill first. It is the Phase 1 failure in a milder form:
+        nothing crashed, but a request could be overtaken for as long as smaller ones kept coming."""
+        if self._budgets is None:
+            return next(self._turn) % len(self._keys)
+        ticket, queued_at = object(), time.perf_counter()
+        with self._line_lock:
+            self._line.append(ticket)
+            behind = len(self._line) - 1
+        try:
+            while True:
+                with self._line_lock:
+                    my_turn = self._line[0] is ticket
+                if not my_turn:  # someone asked before this request: they go first
+                    time.sleep(0.05)
+                    continue
+                if behind:  # the time spent in line is logged once, when this request reaches the front
+                    log.event("budget_wait", step=step, wait_ms=round((time.perf_counter() - queued_at) * 1000),
+                              need_tokens=round(need), in_line_behind=behind)
+                    behind = 0
+                first = next(self._turn) % len(self._keys)
+                waits = []
+                for key in [first] + [k for k in range(len(self._keys)) if k != first]:  # the key in turn, then any
+                    wait = self._budgets[key].reserve(need)
+                    if wait == 0.0:
+                        return key
+                    waits.append(wait)
+                wait = min(waits) + random.uniform(0.05, 0.25)  # jitter: sleepers do not all wake in one instant
+                log.event("budget_wait", step=step, wait_ms=round(wait * 1000), need_tokens=round(need))
+                time.sleep(wait)
+        finally:
+            with self._line_lock:
+                self._line.remove(ticket)
 
     def chat(self, log, step: str, parts: list) -> str:
         """Send one request, write it and the reply to the run log, return the reply text."""

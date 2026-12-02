@@ -77,6 +77,43 @@ def test_the_spending_cap_is_shared_by_every_checkout(tmp_path, monkeypatch):
     assert first == second and tmp_path not in first.parents
 
 
+def test_a_large_request_is_not_overtaken_by_a_small_one_that_came_later():
+    """runs/set2_check_r1, s12: a request of 4,989 tokens waited 3.5 minutes on a key that refills 8,000 a
+    minute, because the other worker's smaller requests were let in first every time. Here the key refills
+    1,000 tokens a second and is empty. A request for 900 arrives, then one for 100. Let in by size, the small
+    one would go first after 0.1 seconds. Let in by arrival, the large one goes first."""
+    import collections
+    import itertools
+    import threading
+    import time
+
+    from agent.llm import LLM
+
+    class Log:
+        def event(self, *args, **fields):
+            pass
+
+    llm = LLM.__new__(LLM)
+    llm._keys, llm._turn = ["one key"], itertools.count()
+    llm._line, llm._line_lock = collections.deque(), threading.Lock()
+    llm._budgets = [Budget(60_000)]
+    llm._budgets[0].level = 0.0
+    order = []
+
+    def ask(name, need):
+        llm._admit(Log(), "test", need)
+        order.append(name)
+
+    large = threading.Thread(target=ask, args=("large", 900))
+    small = threading.Thread(target=ask, args=("small", 100))
+    large.start()
+    time.sleep(0.03)
+    small.start()
+    large.join(5)
+    small.join(5)
+    assert order == ["large", "small"]
+
+
 def test_never_believes_more_than_the_provider_reports():
     budget = Budget(6000)
     budget.learn({"x-ratelimit-limit-tokens": "8000", "x-ratelimit-remaining-tokens": "500"})

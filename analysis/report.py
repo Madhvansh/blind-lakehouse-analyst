@@ -40,7 +40,8 @@ R3 = {q: _three(f"{q}_r3") for q in ("set1", "set2", "sealed", "writer2")}    # 
 PROF = {q: _three(f"{q}_prof") for q in ("set1", "set2", "sealed", "writer2")}
 MEM = {q: _three(f"{q}_mem") for q in ("set2", "sealed", "writer2")}
 PROFMEM = {q: _three(f"{q}_profmem") for q in ("set2", "sealed", "writer2")}
-GATE = {q: _three(f"{q}_gate") for q in ("set1", "set2", "writer2")}          # the reworded check, final code
+GATE = {q: _three(f"{q}_gate") for q in ("set1", "set2", "writer2")}          # the reworded check, three passes
+CHECK = {q: [f"{q}_check_r1"] for q in ("set1", "set2", "writer2")}           # the final wording, one pass
 FINAL3 = {q: _three(f"{q}_final3") for q in ("set1", "set2", "sealed", "writer2")}  # the final code, if measured
 W2_OFF, W2_SHIPPED, W2_ROUND1 = _three("writer2_ctxoff"), _three("writer2_round2"), _three("writer2_final")
 
@@ -124,7 +125,7 @@ SECTIONS = [
      + ["ledger_fault_r1", "ledger_fault_r2", "ledger_fault_r3"]),
     ("31. Every run of the final code replayed with today's code (recorded model replies, real queries). The 318 "
      "runs of the second round were replayed the same way at tag `shipped`; the prompts have changed since",
-     "script", round2.replayed, _all(GATE) + _all(FINAL3)),
+     "script", round2.replayed, _all(CHECK) + _all(FINAL3)),
     ("32. A third question set by a second writer (24 questions, a different assistant model, no sight of the "
      "agent or of the other sets): runs that reached the outcome", "script", round2.second_writer,
      sum(WRITER2.values(), [])),
@@ -152,8 +153,11 @@ SECTIONS = [
      "script", lambda b: round2.trail([b[0], "q31"]), R3["set1"][:1]),
     ("36c. The same price without the check: a hint I had added to the table prompt (three runs of one question)",
      "script", lambda b: round2.trail([b[0], "s39"]), R3["set2"][:1]),
-    ("37. The check reworded and the hint removed (the final code): the 19 questions the change can touch, three "
-     "passes on the free tier", "script", lambda b: (round3.versions(b), round3.gate(b), round3.refusals(b)), _all(GATE)),
+    ("37. The check reworded and the hint removed: the 19 questions the change can touch, three passes on the "
+     "free tier", "script", lambda b: (round3.versions(b), round3.gate(b), round3.refusals(b)), _all(GATE)),
+    ("37a. One more word changed after the privacy scan flagged it (section 43): the same 19 questions on the "
+     "final wording, one pass", "script", lambda b: (round3.versions(b), round3.gate(b), round3.refusals(b)),
+     _all(CHECK)),
     ("37b. The final code on every question set, three runs each (present only if it was measured)",
      "script", lambda b: (round3.versions(b), round3.refusals(b)), _all(FINAL3)),
     ("38. How much of the context layer needs an author: catalog only, profiling only (every sentence, note and "
@@ -174,12 +178,14 @@ SECTIONS = [
      "written by hand", "script", round3.arithmetic, R3["set2"][:1]),
     ("42. The same questions again: answered with the accepted query and no model call", "script", round3.repeat,
      ["set2_repeat_r1"]),
-    ("43. Privacy scan of every request of the third round", "scan", None,
-     _all(R3) + _all(GATE) + _all(FINAL3) + _all(CTL) + _all(PROF) + _all(PROFMEM) + ["set2_repeat_r1"]),
-    ("43b. The scan on the first examples experiment. It finds words of my own fixed text that are also stored "
-     "values; the text was reworded before any later run", "scan", None, _all(MEM)),
+    ("43. Privacy scan of every request the agent sent in the third round, by version. The first two wordings of "
+     "the new check held the word 'tables', which is a stored value in this data", "script", round3.found_by_scan,
+     _all(CTL) + _all(PROF) + _all(R3) + _all(GATE) + _all(CHECK) + _all(FINAL3) + ["set2_repeat_r1"]),
+    ("43b. The same scan on the examples experiment (not shipped): words of my own header that are stored values, "
+     "and years inside names the model had made up", "script", round3.found_by_scan, _all(MEM) + _all(PROFMEM)),
     ("44. The code version each batch of the third round recorded", "script", round2.codes,
-     _all(CTL) + _all(MEM) + _all(PROF) + _all(PROFMEM) + _all(R3) + _all(GATE) + _all(FINAL3) + ["set2_repeat_r1"]),
+     _all(CTL) + _all(MEM) + _all(PROF) + _all(PROFMEM) + _all(R3) + _all(GATE) + _all(CHECK) + _all(FINAL3)
+     + ["set2_repeat_r1"]),
 ]
 
 

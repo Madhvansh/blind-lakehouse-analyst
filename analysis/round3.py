@@ -50,7 +50,31 @@ NAMES = {  # batch family -> (question set, what the version is)
     "set1_gate": ("first 36", "round 3, check reworded: the 8 questions it can touch"),
     "set2_gate": ("the 40", "round 3, check reworded: the 6 questions it can touch"),
     "writer2_gate": ("second writer 24", "round 3, check reworded: the 5 questions it can touch"),
+    "set2_repeat": ("the 40", "round 3, the 40 asked again (memory may reuse)"),
+    "set1_check": ("first 36", "round 3, final wording: the same 8 questions"),
+    "set2_check": ("the 40", "round 3, final wording: the same 6 questions"),
+    "writer2_check": ("second writer 24", "round 3, final wording: the same 5 questions"),
+    "set1_final3": ("first 36", "round 3, final code"),
+    "set2_final3": ("the 40", "round 3, final code"),
+    "sealed_final3": ("held back 30", "round 3, final code"),
+    "writer2_final3": ("second writer 24", "round 3, final code"),
 }
+
+
+def found_by_scan(batches: list) -> None:
+    """The privacy scan of analysis/egress.py on these batches, with what it found and how often."""
+    from . import egress
+    for family, members in _families(batches).items():
+        members = [b for b in members if (config.RUNS / b).exists()]
+        if not members:
+            continue
+        requests = sum(1 for b in members for r, events in _runs(b) for e in events if e["kind"] == "model_call")
+        found = collections.Counter((kind, value if len(value) <= 24 else value[:24] + "...")
+                                    for _, kind, value in egress.scan(members))
+        line = f"{_label(family):72s} {requests:4d} requests: "
+        print(line + ("clean" if not found else f"{sum(found.values())} findings"))
+        for (kind, value), n in found.most_common(4):
+            print(f"{'':78s}{n:4d} x {kind}: {value!r}")
 
 
 def _families(batches: list) -> dict:
@@ -238,4 +262,5 @@ def repeat(batches: list) -> None:
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     {"refusals": refusals, "fixed": fixed, "gate": gate, "versions": versions, "paired": paired, "votes": votes,
-     "mixed_votes": mixed_votes, "arithmetic": arithmetic, "repeat": repeat}[sys.argv[1]](sys.argv[2:])
+     "mixed_votes": mixed_votes, "arithmetic": arithmetic, "repeat": repeat,
+     "found_by_scan": found_by_scan}[sys.argv[1]](sys.argv[2:])
