@@ -142,18 +142,24 @@ def _is_number(column: dict) -> bool:
 def find_arithmetic(con, tables: dict, keys: dict, relationships: list, min_rows: int = 1000, sample: int = 3000) -> dict:
     """table -> arithmetic that holds between its number columns: a = b, a = b * c, a = b + c.
 
-    A fact is kept only if it holds, to half a cent, on EVERY row where its columns are filled, and at least
-    `min_rows` such rows exist. Columns that identify a row or point at another table are not measures and are
-    left out, and so is a column with one or two distinct values (a constant makes everything "add up").
-    Candidates are first tried on a sample of rows; the few that survive are then checked on the whole table.
-    A difference or a ratio needs no test of its own: a = b - c is b = a + c."""
+    A fact is kept only if it holds on EVERY row where its columns are filled, and at least `min_rows` such
+    rows exist. "Equal" and "sum" are tested exactly; a product is allowed half a cent, because a price times a
+    rate is stored rounded. Columns of the row key and columns that point at another table are not measures
+    and are left out, and so is a column with one or two distinct values (a constant makes everything "add
+    up"). Candidates are first tried on a sample of rows; the few that survive are then checked on the whole
+    table. A difference or a ratio needs no test of its own: a = b - c is b = a + c.
+
+    Two faults of the first version, found by a reviewer of the finished work, in no log. It left out every
+    column of EVERY candidate row key, and in a table with a two-column key many pairs of columns happen to
+    be unique: cs_net_paid_inc_ship_tax was dropped that way and five true sums were never tested. And it
+    allowed half a cent on every test, so two unrelated columns of very small numbers counted as equal."""
     linked = {(r["table"], c) for r in relationships
               for c in ([r["column"]] if isinstance(r["column"], str) else r["column"])}
     out = {}
     for table, info in tables.items():
-        in_a_key = {c for key in keys.get(table, []) for c in key}
+        row_key = set((keys.get(table) or [[]])[0])  # the key in use, not every set of columns that is unique
         columns = [c["name"] for c in info["columns"] if _is_number(c) and c["distinct"] > 2
-                   and c["name"] not in in_a_key and (table, c["name"]) not in linked]
+                   and c["name"] not in row_key and (table, c["name"]) not in linked]
         if info["rows"] < min_rows or len(columns) < 2:
             continue
 
@@ -165,9 +171,15 @@ def find_arithmetic(con, tables: dict, keys: dict, relationships: list, min_rows
                 for left, op, right, *_ in part:
                     value = right[0] if op == "=" else f"({right[0]} {op} {right[1]})"
                     filled = " AND ".join(f"{c} IS NOT NULL" for c in [left] + right)
-                    tests += [f"count(*) FILTER (WHERE {filled})",
-                              f"count(*) FILTER (WHERE abs({left} - {value}) <= 0.005)"]
-                counts = con.execute(f"SELECT {', '.join(tests)} FROM {source}").fetchone()
+                    holds = f"abs({left} - {value}) <= 0.005" if op == "*" else f"{left} = {value}"
+                    tests += [f"count(*) FILTER (WHERE {filled})", f"count(*) FILTER (WHERE {holds})"]
+                try:
+                    counts = con.execute(f"SELECT {', '.join(tests)} FROM {source}").fetchone()
+                except Exception:  # one test of the 300 could not be computed (a product too large for its
+                    if len(part) == 1:  # type): try them one by one and leave that one out
+                        continue
+                    kept += [k for c in part for k in holding([c], source, needed)]
+                    continue
                 kept += [tuple(c[:3]) + (counts[2 * i],) for i, c in enumerate(part)
                          if counts[2 * i] >= needed and counts[2 * i] == counts[2 * i + 1]]
             return kept

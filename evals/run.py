@@ -48,11 +48,11 @@ def main():
                              "profile = only what profiling found on its own, nothing a person wrote")
     parser.add_argument("--arithmetic", default="off", choices=["on", "off"],
                         help="on = EXPERIMENT: also send the arithmetic between number columns that profiling found")
-    parser.add_argument("--memory", default="on", choices=["on", "off", "repeat", "examples"],
-                        help="on = the shipped setting; a measured question never reuses its own accepted query, so "
-                             "this scores like off. repeat = a question may reuse its own accepted query (no model "
-                             "call). examples = EXPERIMENT: accepted queries of other questions are sent to the "
-                             "writer. off = no memory")
+    parser.add_argument("--memory", default="off", choices=["on", "off", "repeat", "examples"],
+                        help="EXPERIMENTS, off in the shipped agent. on = memory attached, but a measured question "
+                             "never reuses its own accepted query, so this scores like off. repeat = a question may "
+                             "reuse its own accepted query (no model call). examples = accepted queries of other "
+                             "questions are sent to the writer")
     parser.add_argument("--show-values", action="store_true",
                         help="EXPERIMENT, not the shipped agent: also send the model the values of small text columns")
     args = parser.parse_args()

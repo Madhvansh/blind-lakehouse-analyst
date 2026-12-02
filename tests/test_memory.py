@@ -86,3 +86,17 @@ def test_an_entry_with_a_stored_value_left_in_its_text_is_refused(catalog, store
     monkeypatch.setattr(config, "RUNS", tmp_path / "runs")
     built = memory.learn(Catalog().tables, stored)
     assert built["left_out_for_a_stored_value"] == ["s15"] and not built["entries"]
+
+
+def test_a_question_that_differs_by_one_sign_is_not_the_same_question(catalog):
+    """Found by a reviewer of the finished work: the memory compared letters and digits only, so
+    "above -5.0" written with > and "below 5.0" written with < were one question, and the second would have
+    been answered with the query of the first. The same question now means the same characters."""
+    built = {"entries": [{"id": "x1", "source": "made up", "question": "Which stores have a GMT offset > -5.0?",
+                          "asked": "", "tables": ["store"], "sql": "SELECT 1", "skeleton": "SELECT 1"}]}
+    remembered = memory.Memory(catalog.tables, built)
+    assert remembered.exact("Which stores have a GMT offset > -5.0?")["id"] == "x1"
+    assert remembered.exact("Which  stores have a GMT offset > -5.0?")["id"] == "x1"   # spacing is not content
+    assert remembered.exact("Which stores have a GMT offset < 5.0?") is None
+    assert remembered.exact("which stores have a gmt offset > -5.0?") is None
+

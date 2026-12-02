@@ -6,7 +6,7 @@ from pathlib import Path
 from . import config, runlog
 
 
-def _agent(args, recording=None, context=True, memory=True, sentences=True, arithmetic=False):
+def _agent(args, recording=None, context=True, memory=False, sentences=True, arithmetic=False):
     from .engine import Sandbox
     from .lake import Catalog
     from .llm import LLM
@@ -133,7 +133,8 @@ def main():
         run=cmd_demo, provider="groq", model=None)
     ask = sub.add_parser("ask", help="answer one question")
     ask.add_argument("question")
-    ask.add_argument("--memory", default="on", choices=["on", "off"], help="off = do not use accepted queries")
+    ask.add_argument("--memory", default="off", choices=["on", "off"],
+                     help="on = a question asked before, whose answer was accepted, runs that query again")
     ask.set_defaults(run=cmd_ask)
     learn = sub.add_parser("learn", help="rebuild the memory from the accepted runs")
     learn.add_argument("--batches", default="", help="comma-separated batches instead of memory/sources.json")

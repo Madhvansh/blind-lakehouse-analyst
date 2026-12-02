@@ -99,3 +99,29 @@ def test_counting_records_of_a_table_that_keeps_earlier_records_is_named(layer):
         assert [w["kind"] for w in checks.review(sql, Catalog(), layer)] == ["versions_counted"], sql
     fine = "SELECT count(DISTINCT i_item_id) FROM store_sales JOIN item ON ss_item_sk = i_item_sk"
     assert checks.review(fine, Catalog(), layer) == []
+
+
+def test_arithmetic_is_found_and_look_alikes_are_not():
+    """A made-up table with two true facts (total = qty * price, gross = total + fee) and the two traps a
+    reviewer showed in the first version of the search: a measure that also sits in an accidental second row
+    key (it used to be left out, so its sum was never tested), and two unrelated columns of very small
+    numbers (half a cent of tolerance used to make them "equal")."""
+    import duckdb
+    con = duckdb.connect()
+    con.execute("""CREATE TABLE t AS SELECT i AS id, CAST(i % 7 + 1 AS INTEGER) AS qty,
+                   CAST(i % 13 + 0.25 AS DECIMAL(7,2)) AS price,
+                   CAST((i % 7 + 1) * (i % 13 + 0.25) AS DECIMAL(9,2)) AS total,
+                   CAST(i % 11 AS DECIMAL(7,2)) AS fee,
+                   CAST((i % 7 + 1) * (i % 13 + 0.25) + i % 11 AS DECIMAL(9,2)) AS gross,
+                   CAST((i % 5) * 0.001 AS DECIMAL(7,3)) AS rate_a,
+                   CAST(((i + 1) % 5) * 0.001 AS DECIMAL(7,3)) AS rate_b
+                   FROM range(3000) r(i)""")
+    described = con.execute("DESCRIBE t").fetchall()
+    columns = [{"name": name, "type": kind, "empty_share": 0.0,
+                "distinct": con.execute(f"SELECT count(DISTINCT {name}) FROM t").fetchone()[0]}
+               for name, kind, *_ in described]
+    tables = {"t": {"rows": 3000, "columns": columns}}
+    keys = {"t": [["id"], ["gross", "qty", "price"]]}  # the second "key" is an accident of the numbers
+    found = {(f["left"], f["op"], tuple(f["right"])) for f in profile.find_arithmetic(con, tables, keys, [])["t"]}
+    assert found == {("total", "*", ("qty", "price")), ("gross", "+", ("total", "fee"))}
+

@@ -223,24 +223,47 @@ def mixed_votes(batches: list) -> None:
         print(f"{' + '.join(group):52s} the first alone: {first} of {len(answers)}   vote of the three: {voted} of {len(answers)}")
 
 
+HAND_WRITTEN = [  # the arithmetic I had written as reviewed sentences in round 2: (says, tables, left, op, right)
+    ("quantity x price charged per unit", "ss cs ws", "ext_sales_price", "*", ("quantity", "sales_price")),
+    ("quantity x list price per unit", "ss cs ws", "ext_list_price", "*", ("quantity", "list_price")),
+    ("quantity x our cost per unit", "ss cs ws", "ext_wholesale_cost", "*", ("quantity", "wholesale_cost")),
+    ("discount = list value minus charged value", "cs ws", "ext_list_price", "+", ("ext_discount_amt", "ext_sales_price")),
+    ("discount = same amount as the coupon", "ss", "ext_discount_amt", "=", ("coupon_amt",)),
+    ("net paid = charged value minus coupon", "ss cs ws", "ext_sales_price", "+", ("coupon_amt", "net_paid")),
+    ("net paid plus tax", "ss cs ws", "net_paid_inc_tax", "+", ("ext_tax", "net_paid")),
+    ("net paid plus shipping", "cs ws", "net_paid_inc_ship", "+", ("ext_ship_cost", "net_paid")),
+    ("net paid plus shipping plus tax", "cs ws", "net_paid_inc_ship_tax", "+", ("ext_tax", "net_paid_inc_ship")),
+    ("net profit = net paid minus our cost of the units", "ss", "net_paid", "+", ("ext_wholesale_cost", "net_profit")),
+    ("refunded value plus tax", "sr cr wr", "return_amt_inc_tax", "+", ("return_amt", "return_tax")),
+]
+
+
 def arithmetic(_batches: list) -> None:
-    """What profiling found between the number columns, next to the sentences I had written by hand."""
-    from agent.context import BUILT, NOTES
+    """What profiling found between the number columns, and each arithmetic sentence I had written by hand
+    looked up among those facts as a formula (same columns, same operation), table by table."""
+    from agent.context import BUILT
     built = json.loads(BUILT.read_text(encoding="utf-8"))
     facts = built.get("arithmetic", {})
     print(f"{sum(len(v) for v in facts.values())} facts in {len(facts)} tables, each true on every row where its columns are filled:")
+    have = set()
     for table, found in facts.items():
         print(f"  {table}")
         for f in found:
             print(f"    {f['left']} = " + f" {f['op']} ".join(f["right"]) + f"   ({f['rows']:,} rows)")
-    rules = [r for r in json.loads(NOTES.read_text(encoding="utf-8"))["column_rules"]
-             if any(w in r["says"] for w in (" x ", "minus", "plus", "same amount"))]
-    stated = {c.split("_", 1)[1] for found in facts.values() for f in found for c in [f["left"]] + f["right"]}
-    covered = [r for r in rules if r["ends_with"].lstrip("_") in stated]
-    print(f"reviewed sentences of the second round that state arithmetic: {len(rules)}; "
-          f"of them restated by a fact above: {len(covered)}")
-    for r in rules:
-        print(f"    {'found    ' if r in covered else 'not found'}  *{r['ends_with']}: {r['says']}")
+            have.add((f["left"], f["op"], frozenset(f["right"])))
+    print("the arithmetic sentences of the second round, each looked up as a formula:")
+    whole = 0
+    for says, prefixes, left, op, right in HAND_WRITTEN:
+        hits = []
+        for prefix in prefixes.split():
+            names = [f"{prefix}_{c}" for c in right]
+            if prefix == "cr":  # this one table spells the column return_amount
+                names = [n.replace("cr_return_amt", "cr_return_amount") if n == "cr_return_amt" else n for n in names]
+            hits.append((f"{prefix}_{left}", op, frozenset(names)) in have
+                        or (op == "=" and (names[0], op, frozenset([f"{prefix}_{left}"])) in have))
+        whole += all(hits)
+        print(f"    found in {sum(hits)} of {len(hits)} tables   {says}")
+    print(f"sentences found as a formula in every table they are about: {whole} of {len(HAND_WRITTEN)}")
 
 
 def repeat(batches: list) -> None:

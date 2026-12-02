@@ -5,10 +5,13 @@ work can be done by the agent: a run whose answer was accepted is a worked examp
 join, and the log already holds it. `python -m agent learn` reads the logs and keeps one query per accepted
 question. Nothing here is written by hand.
 
-Two uses, both in agent/workflow.py:
+Two uses, both in agent/workflow.py, BOTH OFF IN THE SHIPPED AGENT (`--memory on` and `--memory examples`):
   the same question again   the accepted query runs again on today's data. No model call, so the same
-                            question gets the same query every time.
+                            question gets the same query every time. Built and tested; off because the brief
+                            asks for one feature the logs argue for, and no log argued for this one: the
+                            questions repeat in my batches only because I ran each three times.
   a new question            the accepted queries nearest to it are sent to the writer with the columns.
+                            Measured on three question sets: no gain (RESULTS.md section 39).
 
 "Nearest" is decided by structure first: the tables step 1 picked for the new question against the tables
 each accepted query reads. A table nearly every query reads (the calendar) counts little; a table few read
@@ -78,7 +81,12 @@ def _words(text: str) -> set:
 
 
 def _plain(question: str) -> str:
-    return " ".join(re.findall(r"[a-z0-9]+", question.lower()))
+    """What "the same question" is compared on: the question as typed, with runs of spaces made one.
+    The first version compared only letters and digits in lower case. A reviewer of the finished work showed
+    what that does: "more than -5.0" and "less than 5.0" written with > and < lost their signs and became one
+    question, and the second would have been answered with the query of the first, labelled as the same
+    question. In no log. A reused answer is only safe when nothing at all was read differently."""
+    return " ".join(question.split())
 
 
 def from_log(path, question_id: str, tables, stored_values):
