@@ -306,6 +306,8 @@ def answer(question: str, llm: LLM, sandbox, catalog, runs_dir=config.RUNS, labe
               provider=llm.provider, model=llm.model, mode=mode, prompts=PROMPT_VERSION, code=CODE_VERSION,
               context=getattr(catalog, "layer", None) is not None,
               sentences=not getattr(getattr(catalog, "layer", None), "profiled_only", False),
+              arithmetic=bool(getattr(getattr(catalog, "layer", None), "show_arithmetic", False)
+                              and getattr(catalog, "layer").data.get("arithmetic")),
               memory=_memory_mode(catalog), replay=llm.recording is not None)
     try:
         final = steps(question, llm, sandbox, catalog, log)

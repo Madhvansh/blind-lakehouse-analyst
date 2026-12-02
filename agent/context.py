@@ -48,6 +48,7 @@ def build(con, tables: dict) -> dict:
         found["keys"][table] = [review["key"]] + [k for k in found["keys"][table] if k != review["key"]]
     if notes["row_keys_reviewed"]:  # relationships between row keys depend on the corrected keys
         found["relationships"] = profile.find_relationships(con, tables, found["keys"])
+        found["arithmetic"] = profile.find_arithmetic(con, tables, found["keys"], found["relationships"])
 
     dropped, table_says, column_says = [], {}, {}
     for table, entry in notes["tables"].items():
@@ -106,6 +107,7 @@ def build(con, tables: dict) -> dict:
                     dropped.append({"where": where, "says": f"code book '{rule['vocabulary']}' does not hold every stored value"})
 
     built = {"keys": found["keys"], "relationships": found["relationships"], "history": found["history"],
+             "arithmetic": found["arithmetic"],
              "tables": table_says, "columns": column_says, "notes": kept_notes, "coded": coded, "dropped": dropped,
              "graded_against_declared_keys": graded,
              "sentences_checked": sum(1 for e in notes["tables"].values() if e["check"])
@@ -126,7 +128,9 @@ def build(con, tables: dict) -> dict:
 def summary(built: dict) -> str:
     g = built["graded_against_declared_keys"] or {}
     lines = [f"context layer: {len(built['keys'])} row keys, {len(built['relationships'])} relationships, "
-             f"{len(built['history'])} tables that keep earlier records",
+             f"{len(built['history'])} tables that keep earlier records, "
+             f"{sum(len(v) for v in built.get('arithmetic', {}).values())} arithmetic facts between number columns "
+             f"of {len(built.get('arithmetic', {}))} tables",
              f"  graded against the kit's declared keys: row keys {g.get('keys_found_equal')} of {g.get('keys_declared')}, "
              f"relationships {g.get('declared_and_found')} of {g.get('relationships_declared')}, "
              f"{len(built['relationships']) - (g.get('declared_and_found') or 0)} found that the kit does not declare",
@@ -152,6 +156,7 @@ class Context:
         self.row_links = [r for r in self.data["relationships"] if not isinstance(r["column"], str)]
         self.empty = {(t, c["name"]): c["empty_share"] for t, info in self.tables.items() for c in info["columns"]}
         self.book = None  # the code book, set by attach() below; it is in nothing that is sent
+        self.show_arithmetic = True
 
     def key(self, table: str) -> list:
         keys = self.data["keys"].get(table) or [[]]
@@ -188,6 +193,10 @@ class Context:
                          f"empty {h['end']}: filter on that only when the question asks how something is today "
                          f"(currently, now). Otherwise use every record.")
             lines = [head]
+            facts = self.data.get("arithmetic", {}).get(name) if self.show_arithmetic else None
+            if facts:  # found by profiling: how the number columns of this table follow from each other
+                lines.append("  Holds on every row where the columns are filled: " + "; ".join(
+                    f"{f['left']} = " + f" {f['op']} ".join(f["right"]) for f in facts) + ".")
             for c in t["columns"]:
                 line = f"  {c['name']} {c['type']}"
                 if c["empty_share"] > 0:
@@ -244,7 +253,7 @@ class Context:
         return set(re.findall(r"\d[\d,]*", text))
 
 
-def attach(catalog, on: bool = True, sentences: bool = True):
+def attach(catalog, on: bool = True, sentences: bool = True, arithmetic: bool = True):
     """Give a Catalog its context layer (catalog.layer), or None to run the catalog-only agent.
     sentences=False keeps only what profiling found on its own (row keys, where columns point, tables that
     keep earlier records, empty shares) and drops everything a person wrote: the reviewed sentences, the
@@ -253,6 +262,7 @@ def attach(catalog, on: bool = True, sentences: bool = True):
     catalog.layer = None
     if on and BUILT.exists():
         catalog.layer = Context(tables=catalog.tables)
+        catalog.layer.show_arithmetic = arithmetic
         if sentences:
             catalog.layer.book = CodeBook(catalog.layer.data.get("coded", {}))
         else:

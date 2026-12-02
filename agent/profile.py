@@ -12,6 +12,10 @@ it with plain SQL on this machine, once, during `python -m agent setup`:
   history tables  a table whose rows are versions of fewer real things: its business id repeats and it has
                   a start and an end date for each version
 
+  arithmetic      one number column equals another, or the product or the sum of two others, on every row
+                  where the columns are filled (ss_net_paid + ss_coupon_amt = ss_ext_sales_price). In the
+                  second round I wrote 21 such facts by hand, as sentences. The data states them itself
+
 What comes out is facts about structure: names and counts. No stored value is kept.
 `python -m agent.profile` prints the result and grades it against the keys the benchmark kit declares.
 """
@@ -131,10 +135,63 @@ def find_history_tables(con, tables: dict, keys: dict) -> dict:
     return out
 
 
+def _is_number(column: dict) -> bool:
+    return column["type"] in INTEGER or column["type"] == "DOUBLE" or column["type"].startswith("DECIMAL")
+
+
+def find_arithmetic(con, tables: dict, keys: dict, relationships: list, min_rows: int = 1000, sample: int = 3000) -> dict:
+    """table -> arithmetic that holds between its number columns: a = b, a = b * c, a = b + c.
+
+    A fact is kept only if it holds, to half a cent, on EVERY row where its columns are filled, and at least
+    `min_rows` such rows exist. Columns that identify a row or point at another table are not measures and are
+    left out, and so is a column with one or two distinct values (a constant makes everything "add up").
+    Candidates are first tried on a sample of rows; the few that survive are then checked on the whole table.
+    A difference or a ratio needs no test of its own: a = b - c is b = a + c."""
+    linked = {(r["table"], c) for r in relationships
+              for c in ([r["column"]] if isinstance(r["column"], str) else r["column"])}
+    out = {}
+    for table, info in tables.items():
+        in_a_key = {c for key in keys.get(table, []) for c in key}
+        columns = [c["name"] for c in info["columns"] if _is_number(c) and c["distinct"] > 2
+                   and c["name"] not in in_a_key and (table, c["name"]) not in linked]
+        if info["rows"] < min_rows or len(columns) < 2:
+            continue
+
+        def holding(candidates: list, source: str, needed: int) -> list:
+            """Those candidates (left, op, right columns) that hold on every filled row of `source`."""
+            kept = []
+            for start in range(0, len(candidates), 300):
+                part, tests = candidates[start:start + 300], []
+                for left, op, right, *_ in part:
+                    value = right[0] if op == "=" else f"({right[0]} {op} {right[1]})"
+                    filled = " AND ".join(f"{c} IS NOT NULL" for c in [left] + right)
+                    tests += [f"count(*) FILTER (WHERE {filled})",
+                              f"count(*) FILTER (WHERE abs({left} - {value}) <= 0.005)"]
+                counts = con.execute(f"SELECT {', '.join(tests)} FROM {source}").fetchone()
+                kept += [tuple(c[:3]) + (counts[2 * i],) for i, c in enumerate(part)
+                         if counts[2 * i] >= needed and counts[2 * i] == counts[2 * i + 1]]
+            return kept
+
+        sampled = f"(SELECT {', '.join(columns)} FROM {table} USING SAMPLE reservoir({sample} ROWS) REPEATABLE (7))"
+        pairs = list(itertools.combinations(columns, 2))
+        same = holding(holding([(a, "=", [b]) for a, b in pairs], sampled, 100), table, min_rows)
+        twins = {left for left, _, _, _ in same}  # a column equal to an earlier one adds nothing to the search
+        rest = [c for c in columns if c not in twins]
+        candidates = [(a, op, [b, c]) for b, c in itertools.combinations(rest, 2) for a in rest if a not in (b, c)
+                      for op in ("*", "+")]
+        found = same + holding(holding(candidates, sampled, 100), table, min_rows)
+        if found:
+            order = {name: n for n, name in enumerate(columns)}
+            out[table] = [{"left": left, "op": op, "right": right, "rows": rows}
+                          for left, op, right, rows in sorted(found, key=lambda f: (order[f[0]], f[1], f[2]))]
+    return out
+
+
 def profile(con, tables: dict) -> dict:
     keys = find_keys(con, tables)
-    return {"keys": keys, "relationships": find_relationships(con, tables, keys),
-            "history": find_history_tables(con, tables, keys)}
+    relationships = find_relationships(con, tables, keys)
+    return {"keys": keys, "relationships": relationships, "history": find_history_tables(con, tables, keys),
+            "arithmetic": find_arithmetic(con, tables, keys, relationships)}
 
 
 def grade(found: dict) -> dict:
