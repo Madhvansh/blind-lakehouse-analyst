@@ -7,5 +7,4 @@ or
 {"answerable": false, "reason": "what the lakehouse is missing, or why the request cannot be served"}
 
 Pick every table that might hold something the question mentions. Their columns are looked up next, so do not name or assume any column here.
-A sentence after a table name says what one row of that table is. It is not a list of what the table holds: a table has many columns the sentence does not mention. When a table could plausibly hold what is asked, pick it.
 Use answerable=false when no table in the list could hold what the question asks for, or when the request is not a question about the data (for example a request to change or delete data). Do not guess.

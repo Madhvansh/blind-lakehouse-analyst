@@ -23,9 +23,17 @@ from agent.workflow import answer
 
 def replay(batches: list) -> dict:
     sandbox, counts, different = Sandbox(), collections.Counter(), []
-    catalogs = {(layer, sentences, remembered): memory.attach(attach(Catalog(), on=layer, sentences=sentences),
-                                                              on=bool(remembered), send_examples=remembered == "examples")
-                for layer in (True, False) for sentences in (True, False) for remembered in (False, True, "examples")}
+    catalogs = {}
+
+    def catalog_for(start: dict):
+        """The agent as this run had it: context layer, reviewed sentences, arithmetic, memory."""
+        key = (bool(start.get("context", False)), bool(start.get("sentences", True)),
+               bool(start.get("arithmetic", False)), start.get("memory", False))
+        if key not in catalogs:
+            catalogs[key] = memory.attach(attach(Catalog(), on=key[0], sentences=key[1], arithmetic=key[2]),
+                                          on=bool(key[3]), send_examples=key[3] == "examples")
+        return catalogs[key]
+
     out = Path(tempfile.mkdtemp(prefix="replay_"))
     for batch in batches:
         for path in sorted((config.RUNS / batch).glob("*.jsonl")):
@@ -35,8 +43,7 @@ def replay(batches: list) -> dict:
             start, old = events[0], next(e for e in events if e["kind"] == "final")
             recording = {e["request_hash"]: e for e in events if e["kind"] == "model_call"}
             llm = LLM(start["provider"], start["model"], recording=recording)
-            catalog = catalogs[(bool(start.get("context", False)), bool(start.get("sentences", True)),
-                                start.get("memory", False))]
+            catalog = catalog_for(start)
             # a measured run never saw its own accepted query; the question id is the end of the file name
             new = answer(start["question"], llm, sandbox, catalog, out, label="replay",
                          leave_out=path.stem.rsplit("-", 1)[-1])

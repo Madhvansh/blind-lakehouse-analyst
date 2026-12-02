@@ -228,11 +228,19 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog, leave_out: st
 # complete one. It is the first guard's mistake from the other side: that one took a value that is not in the
 # data for a spelling mistake; here a column that is not in the description was taken for a column that is
 # not in the data.
-REFUSAL = ("You said the lakehouse cannot answer this, but you had not been shown any column. The table list says "
-           "in one sentence what a row of a table is; it does not list everything the table holds. Every column "
-           "name is now above. If some column could hold what the question asks for, reply with the tables to "
-           "look up. Repeat answerable=false only if no column can, or if the request is not a question about "
-           "the data.")
+REFUSAL = ("You said the lakehouse cannot answer this, and you had not been shown any column: the table list says "
+           "in one sentence what a row of a table is, it does not list what the table holds. Every column name is "
+           "now above. Check your reason against them. If a column records the very thing you said was missing, "
+           "reply with the tables to look up. A column that is only related to it does not count (a table of "
+           "employees does not tell you what they are paid): then repeat answerable=false with the reason.")
+# The first wording of that text ended "If some column could hold what the question asks for, reply with the
+# tables to look up", and the table prompt had gained the hint "when a table could plausibly hold what is
+# asked, pick it". The logs of that version (runs/set1_r3_*, set2_r3_*) showed what "could" costs: all 13
+# needless refusals were gone, and 6 runs answered a question the lakehouse cannot answer. "How many people
+# visited our website" was first refused, correctly; shown the column names, the model found
+# web_page.wp_customer_sk, counted pages as visits and answered 0 (q31, 2 of 3 runs). "Days until an order
+# reached the customer's door" was answered with the ship date (s39, 3 of 3 runs). The hint is removed and
+# the check now asks for the very thing that was said to be missing.
 
 
 def _named_tables(text: str, catalog) -> list:

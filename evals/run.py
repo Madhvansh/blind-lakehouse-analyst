@@ -46,8 +46,8 @@ def main():
     parser.add_argument("--context", default="on", choices=["on", "off", "profile"],
                         help="off = the catalog-only agent: names, types and counts, no context layer; "
                              "profile = only what profiling found on its own, nothing a person wrote")
-    parser.add_argument("--arithmetic", default="on", choices=["on", "off"],
-                        help="off = do not send the arithmetic between columns that profiling found")
+    parser.add_argument("--arithmetic", default="off", choices=["on", "off"],
+                        help="on = EXPERIMENT: also send the arithmetic between number columns that profiling found")
     parser.add_argument("--memory", default="on", choices=["on", "off", "repeat", "examples"],
                         help="on = the shipped setting; a measured question never reuses its own accepted query, so "
                              "this scores like off. repeat = a question may reuse its own accepted query (no model "

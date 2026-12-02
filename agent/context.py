@@ -156,7 +156,7 @@ class Context:
         self.row_links = [r for r in self.data["relationships"] if not isinstance(r["column"], str)]
         self.empty = {(t, c["name"]): c["empty_share"] for t, info in self.tables.items() for c in info["columns"]}
         self.book = None  # the code book, set by attach() below; it is in nothing that is sent
-        self.show_arithmetic = True
+        self.show_arithmetic = False  # found by profiling and kept in context.json; sent only when asked for
 
     def key(self, table: str) -> list:
         keys = self.data["keys"].get(table) or [[]]
@@ -253,11 +253,13 @@ class Context:
         return set(re.findall(r"\d[\d,]*", text))
 
 
-def attach(catalog, on: bool = True, sentences: bool = True, arithmetic: bool = True):
+def attach(catalog, on: bool = True, sentences: bool = True, arithmetic: bool = False):
     """Give a Catalog its context layer (catalog.layer), or None to run the catalog-only agent.
     sentences=False keeps only what profiling found on its own (row keys, where columns point, tables that
     keep earlier records, empty shares) and drops everything a person wrote: the reviewed sentences, the
-    notes and the code book. It is the experiment that asks how much of the layer needs an author."""
+    notes and the code book. It is the experiment that asks how much of the layer needs an author.
+    arithmetic=True also sends the arithmetic that profiling found between number columns. It is off in the
+    shipped agent: it was built and checked against the data, but not measured on the questions."""
     from .literals import CodeBook
     catalog.layer = None
     if on and BUILT.exists():

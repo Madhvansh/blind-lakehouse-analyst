@@ -6,7 +6,7 @@ from pathlib import Path
 from . import config, runlog
 
 
-def _agent(args, recording=None, context=True, memory=True):
+def _agent(args, recording=None, context=True, memory=True, sentences=True, arithmetic=False):
     from .engine import Sandbox
     from .lake import Catalog
     from .llm import LLM
@@ -14,7 +14,8 @@ def _agent(args, recording=None, context=True, memory=True):
         sys.exit("The lakehouse is not built yet. Run:  python -m agent setup")
     from . import memory as accepted
     from .context import attach
-    catalog = accepted.attach(attach(Catalog(), on=context), on=bool(memory), send_examples=memory == "examples")
+    catalog = accepted.attach(attach(Catalog(), on=context, sentences=sentences, arithmetic=arithmetic),
+                              on=bool(memory), send_examples=memory == "examples")
     return LLM(args.provider, args.model, recording=recording), Sandbox(), catalog
 
 
@@ -98,7 +99,8 @@ def cmd_replay(args):
     args.provider, args.model = start["provider"], start["model"]
     # a recording is replayed the way it was made: with or without the context layer and the memory
     llm, sandbox, catalog = _agent(args, recording, context=start.get("context", False),
-                                   memory=start.get("memory", False))
+                                   memory=start.get("memory", False), sentences=start.get("sentences", True),
+                                   arithmetic=start.get("arithmetic", False))
     new = answer(start["question"], llm, sandbox, catalog, Path(args.out), label="replay")
     sandbox.close()
     print("recorded:", old["outcome"], "|", old["answer"].splitlines()[0])
