@@ -23,8 +23,9 @@ from agent.workflow import answer
 
 def replay(batches: list) -> dict:
     sandbox, counts, different = Sandbox(), collections.Counter(), []
-    catalogs = {(layer, sentences, remembered): memory.attach(attach(Catalog(), on=layer, sentences=sentences), on=remembered)
-                for layer in (True, False) for sentences in (True, False) for remembered in (True, False)}
+    catalogs = {(layer, sentences, remembered): memory.attach(attach(Catalog(), on=layer, sentences=sentences),
+                                                              on=bool(remembered), send_examples=remembered == "examples")
+                for layer in (True, False) for sentences in (True, False) for remembered in (False, True, "examples")}
     out = Path(tempfile.mkdtemp(prefix="replay_"))
     for batch in batches:
         for path in sorted((config.RUNS / batch).glob("*.jsonl")):
@@ -35,7 +36,7 @@ def replay(batches: list) -> dict:
             recording = {e["request_hash"]: e for e in events if e["kind"] == "model_call"}
             llm = LLM(start["provider"], start["model"], recording=recording)
             catalog = catalogs[(bool(start.get("context", False)), bool(start.get("sentences", True)),
-                                bool(start.get("memory", False)))]
+                                start.get("memory", False))]
             # a measured run never saw its own accepted query; the question id is the end of the file name
             new = answer(start["question"], llm, sandbox, catalog, out, label="replay",
                          leave_out=path.stem.rsplit("-", 1)[-1])

@@ -46,9 +46,11 @@ def main():
     parser.add_argument("--context", default="on", choices=["on", "off", "profile"],
                         help="off = the catalog-only agent: names, types and counts, no context layer; "
                              "profile = only what profiling found on its own, nothing a person wrote")
-    parser.add_argument("--memory", default="on", choices=["on", "off", "repeat"],
-                        help="on = accepted queries of OTHER questions may be used (a question never sees its own); "
-                             "off = no memory; repeat = a question may reuse its own accepted query")
+    parser.add_argument("--memory", default="on", choices=["on", "off", "repeat", "examples"],
+                        help="on = the shipped setting; a measured question never reuses its own accepted query, so "
+                             "this scores like off. repeat = a question may reuse its own accepted query (no model "
+                             "call). examples = EXPERIMENT: accepted queries of other questions are sent to the "
+                             "writer. off = no memory")
     parser.add_argument("--show-values", action="store_true",
                         help="EXPERIMENT, not the shipped agent: also send the model the values of small text columns")
     args = parser.parse_args()
@@ -67,7 +69,7 @@ def main():
     from agent.context import attach
     attach(catalog, on=args.context != "off" and not args.show_values, sentences=args.context == "on")
     from agent import memory
-    memory.attach(catalog, on=args.memory != "off" and not args.show_values)
+    memory.attach(catalog, on=args.memory != "off" and not args.show_values, send_examples=args.memory == "examples")
 
     def one(q: dict) -> dict:
         if not hasattr(local, "sandbox"):

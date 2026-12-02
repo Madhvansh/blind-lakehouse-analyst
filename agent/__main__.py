@@ -14,7 +14,7 @@ def _agent(args, recording=None, context=True, memory=True):
         sys.exit("The lakehouse is not built yet. Run:  python -m agent setup")
     from . import memory as accepted
     from .context import attach
-    catalog = accepted.attach(attach(Catalog(), on=context), on=memory)
+    catalog = accepted.attach(attach(Catalog(), on=context), on=bool(memory), send_examples=memory == "examples")
     return LLM(args.provider, args.model, recording=recording), Sandbox(), catalog
 
 

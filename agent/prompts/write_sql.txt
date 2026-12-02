@@ -10,6 +10,8 @@ Rules:
 - Show what the question asks to show and nothing it does not.
 - Leave an empty value empty in the output. Do not replace it with a word or label of your own.
 - To average a column use AVG(column), which skips empty values. A sum divided by a row count does not.
+- This engine drops the fraction when one whole number is divided by another (a count by a count, a quantity by a quantity). For a ratio, a share or a percentage multiply one side by 1.0 before dividing.
+- A conditional count or total, such as SUM(CASE WHEN ... THEN 1 END), needs ELSE 0, so that a group with no matching row shows 0.
 
 Reply with JSON only, in this form:
 {"plan": "one or two sentences: which columns give what the question asks for, which filters apply, how the tables connect", "sql": "the query"}

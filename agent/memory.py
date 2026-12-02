@@ -141,8 +141,9 @@ def summary(built: dict) -> str:
 class Memory:
     """Read-only view of lake/memory.json and the two lookups the workflow uses."""
 
-    def __init__(self, tables: dict, built: dict = None):
+    def __init__(self, tables: dict, built: dict = None, send_examples: bool = False):
         data = built if built is not None else json.loads(BUILT.read_text(encoding="utf-8"))
+        self.send_examples = send_examples  # False: only the same question again uses the memory
         # an entry is usable only on a lakehouse that has its tables (the renamed twin has none of them)
         self.entries = [e for e in data["entries"] if set(e["tables"]) <= set(tables)]
         count = len(self.entries) or 1
@@ -198,9 +199,9 @@ class Memory:
         return HEAD + "\n\n" + "\n\n".join(blocks)
 
 
-def attach(catalog, on: bool = True):
+def attach(catalog, on: bool = True, send_examples: bool = False):
     """Give a Catalog its memory (catalog.memory), or None to run without one."""
-    catalog.memory = Memory(catalog.tables) if on and BUILT.exists() else None
+    catalog.memory = Memory(catalog.tables, send_examples=send_examples) if on and BUILT.exists() else None
     if catalog.memory is not None and not catalog.memory.entries:
         catalog.memory = None
     return catalog

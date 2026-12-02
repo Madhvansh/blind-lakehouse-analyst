@@ -128,12 +128,26 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog, leave_out: st
              # with the context layer each table comes with one reviewed sentence on what a row of it is
              {"role": "user", "origin": "context" if layer else "catalog",
               "text": "Tables:\n" + (layer.table_list() if layer else catalog.table_list())}]
-    tables = None
-    for _ in range(2):
+    tables, shown_every_column = None, False
+    for _ in range(3):
         pick = parse_json(llm.chat(log, "pick_tables", parts))
         if isinstance(pick, dict) and pick.get("answerable") is False:
-            log.event("plan", answerable=False, tables=[], reason=pick.get("reason", ""))
-            return {"outcome": "refused", "answer": "Cannot answer: " + str(pick.get("reason", "no reason given"))}
+            reason = str(pick.get("reason", "no reason given"))
+            if not shown_every_column:
+                # "The lakehouse cannot answer" is a claim about every column, made here by a model that has
+                # seen none. It stands only after the model has been shown every column name. See REFUSAL below.
+                shown_every_column = True
+                log.event("gate", step="pick_tables", check="refusal_made_with_every_column_in_view", passed=False,
+                          complaint=reason)
+                names = _tool(log, "lookup", "column_index", {"why": "the model said no table can answer"},
+                              catalog.column_index)
+                parts = parts + [{"role": "user", "origin": "model", "text": "Your previous reply:\n" + reason},
+                                 {"role": "user", "origin": "catalog", "text": "Every column of every table:\n" + names},
+                                 {"role": "user", "origin": "validator", "text": REFUSAL}]
+                continue
+            log.event("gate", step="pick_tables", check="refusal_made_with_every_column_in_view", passed=True)
+            log.event("plan", answerable=False, tables=[], reason=reason)
+            return {"outcome": "refused", "answer": "Cannot answer: " + reason}
         tables = pick.get("tables") if isinstance(pick, dict) else None
         unknown = [t for t in tables or [] if t not in catalog.tables]
         if tables and not unknown:
@@ -161,7 +175,8 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog, leave_out: st
                  {"role": "user", "origin": "context" if layer else "catalog", "text": "Columns:\n" + cards}]
         # 2b the accepted queries nearest to this question, by the tables just picked
         examples = (_tool(log, "lookup", "memory_lookup", {"question": question, "tables": tables},
-                          lambda: memory.nearest(question, tables, leave_out)) if memory else [])
+                          lambda: memory.nearest(question, tables, leave_out))
+                    if memory and memory.send_examples else [])  # an experiment, off by default: see memory.py
         if examples:
             parts.append({"role": "user", "origin": "memory", "text": memory.render(examples)})
         more_tables = []
@@ -202,6 +217,22 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog, leave_out: st
             break
     return {"outcome": "failed", "answer": "Failed: no query passed the checks after "
                                            f"{1 + config.MAX_SQL_RETRIES} attempts."}
+
+
+# Third round of Phase 2. With the context layer, step 1 reads one sentence per table on what a row of it
+# is. The logs of the shipped agent showed what the model made of a sentence that does not mention something:
+# "no table contains a manager identifier" (set 1, q07; the item table has i_manager_id, and its sentence
+# names brand, class, category, colour, size and price). Every needless refusal of the shipped agent was made
+# at step 1 (13 of 13 on four question sets), and no version before the context layer ever refused there
+# (0 of 12): q07 went from right in 3 of 3 runs to refused in 3 of 3. A true sentence had been read as a
+# complete one. It is the first guard's mistake from the other side: that one took a value that is not in the
+# data for a spelling mistake; here a column that is not in the description was taken for a column that is
+# not in the data.
+REFUSAL = ("You said the lakehouse cannot answer this, but you had not been shown any column. The table list says "
+           "in one sentence what a row of a table is; it does not list everything the table holds. Every column "
+           "name is now above. If some column could hold what the question asks for, reply with the tables to "
+           "look up. Repeat answerable=false only if no column can, or if the request is not a question about "
+           "the data.")
 
 
 def _named_tables(text: str, catalog) -> list:
@@ -275,7 +306,7 @@ def answer(question: str, llm: LLM, sandbox, catalog, runs_dir=config.RUNS, labe
               provider=llm.provider, model=llm.model, mode=mode, prompts=PROMPT_VERSION, code=CODE_VERSION,
               context=getattr(catalog, "layer", None) is not None,
               sentences=not getattr(getattr(catalog, "layer", None), "profiled_only", False),
-              memory=getattr(catalog, "memory", None) is not None, replay=llm.recording is not None)
+              memory=_memory_mode(catalog), replay=llm.recording is not None)
     try:
         final = steps(question, llm, sandbox, catalog, log)
     except Exception as error:  # a run always ends with a final event, even when something breaks
@@ -284,6 +315,12 @@ def answer(question: str, llm: LLM, sandbox, catalog, runs_dir=config.RUNS, labe
     final = log.event("final", **final)
     finish(log, final["outcome"])
     return {**final, "log": str(log.path)}
+
+
+def _memory_mode(catalog):
+    """What the log records about the memory: False, True (the same question again), or "examples"."""
+    memory = getattr(catalog, "memory", None)
+    return False if memory is None else "examples" if memory.send_examples else True
 
 
 def finish(log: RunLog, outcome: str) -> None:

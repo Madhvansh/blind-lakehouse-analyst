@@ -60,6 +60,11 @@ class Catalog:
         return "\n".join(f"{name}: {t['rows']:,} rows, {len(t['columns'])} columns"
                          for name, t in sorted(self.tables.items()))
 
+    def column_index(self) -> str:
+        """Every column name of every table, names only. Step 1 is shown this before a refusal is accepted."""
+        return "\n".join(f"{name}: " + ", ".join(c["name"] for c in t["columns"])
+                         for name, t in sorted(self.tables.items()))
+
     def cards(self, tables: list) -> str:
         """Column cards for the chosen tables: name, type, share of empty values, number of distinct values."""
         blocks = []
