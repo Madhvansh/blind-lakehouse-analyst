@@ -35,8 +35,15 @@ from agent.privacy import whole_word_hits  # noqa: F401  (tests import it from h
 SCANNED = ("catalog", "context", "validator", "memory")
 
 
+_VALUES = None
+
+
 def lake_text_values() -> set:
-    return privacy.lake_text_values(Catalog().names())
+    """Every stored text value. Read once per process: it takes about half a minute on this lakehouse."""
+    global _VALUES
+    if _VALUES is None:
+        _VALUES = privacy.lake_text_values(Catalog().names())
+    return _VALUES
 
 
 def catalog_counts() -> set:

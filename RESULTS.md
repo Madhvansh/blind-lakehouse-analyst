@@ -387,7 +387,7 @@ set2_round2_r1: 0 runs ended 'no query passed the checks':
 ## 20. What setup built: the context layer
 
 ```
-context layer: 24 row keys, 107 relationships, 3 tables that keep earlier records
+context layer: 24 row keys, 107 relationships, 3 tables that keep earlier records, 26 arithmetic facts between number columns of 7 tables
   graded against the kit's declared keys: row keys 22 of 24, relationships 102 of 102, 5 found that the kit does not declare
   reviewed sentences kept: 24 tables, 89 columns, 5 notes (29 carry a check)
   row keys profiling got wrong (corrected by a reviewed entry): catalog_returns, inventory
@@ -529,10 +529,10 @@ ledger_fault_r2        8f24c2c (30 runs)
 ledger_fault_r3        8f24c2c (30 runs)
 ```
 
-## 31. Every measured run of the shipped agent replayed with today's code (recorded model replies, real queries)
+## 31. Every run of the final code replayed with today's code (recorded model replies, real queries). The 318 runs of the second round were replayed the same way at tag `shipped`; the prompts have changed since
 
 ```
-318 runs of 9 batches replayed: {'same': 318}
+19 runs of 3 batches replayed: {'same': 19}
 ```
 
 ## 32. A third question set by a second writer (24 questions, a different assistant model, no sight of the agent or of the other sets): runs that reached the outcome
@@ -542,4 +542,431 @@ ledger_fault_r3        8f24c2c (30 runs)
 2 round 1 final                           53 of 72   per run: [19, 17, 17]   wrong: 13   needless refusals: 3   failed: 3
 3 the shipped code, context layer off     55 of 72   per run: [18, 18, 19]   wrong: 13   needless refusals: 3   failed: 1
 4 round 2 (shipped)                       63 of 72   per run: [21, 21, 21]   wrong: 6   needless refusals: 3   failed: 0
+```
+
+## 33. Third round. Needless refusals of every version, and the step at which each was made. Step 1 picks tables and has seen no column
+
+```
+questions         version                                  runs  needless refusals  of them at step 1  right refusals
+first 36          round 1 final (no context layer)          108                  1                  0              18
+first 36          round 2 shipped, 2 Dec                    108                  5                  5              18
+the 40            round 1 final (no context layer)          120                  2                  0              12
+the 40            catalog only (context layer off)          120                  1                  0              12
+the 40            round 2 shipped, 2 Dec                    120                  2                  2              12
+the 40            round 2 shipped, run again 3 Dec          120                  2                  2              12
+held back 30      round 1 final (no context layer)           90                  5                  0               9
+held back 30      catalog only (context layer off)           90                  0                  0               9
+held back 30      round 2 shipped, 2 Dec                     90                  3                  3               9
+held back 30      round 2 shipped, run again 3 Dec           90                  2                  2               9
+second writer 24  round 1 final (no context layer)           72                  3                  0              12
+second writer 24  catalog only (context layer off)           72                  3                  0              12
+second writer 24  round 2 shipped, 2 Dec                     72                  3                  3              12
+second writer 24  round 2 shipped, run again 3 Dec           72                  1                  1              12
+```
+
+## 34. The bug, one run line by line: a true sentence about a table was read as a complete one
+
+```
+runs/set1_round2_r1/20261202-011636-736-q07.jsonl   verdict: needless_refusal
+line  1 question     In November 1999, list every brand of items whose manager is number 28 with its total store extended sales price, ranked from highest to lowest total. Show the brand ID, brand name and total.
+line  3 plan         No table in the list contains a manager identifier (e.g., manager number 28), so the request cannot be satisfied.
+line  4 final        refused: Cannot answer: No table in the list contains a manager identifier (e.g., manager number 28), so the request cannot be satisfied.
+```
+
+## 34b. The same question before the context layer existed
+
+```
+runs/final_r1/20261201-213117-883-q07.jsonl   verdict: correct
+line  1 question     In November 1999, list every brand of items whose manager is number 28 with its total store extended sales price, ranked from highest to lowest total. Show the brand ID, brand name and total.
+line  6 plan         Join store_sales to item on item key and to date_dim on sold date; filter manager_id=28 and date year=1999 month=11; group by brand id and name and sum ss_ext_sales_price; order by total descending
+line  7 query        SELECT i.i_brand_id AS brand_id, i.i_brand AS brand_name, SUM(ss.ss_ext_sales_price) AS total_sales FROM store_sales ss JOIN item i ON ss.ss_item_sk = i.i_item_sk JOIN date_dim d ON ss.ss_sold_date_sk = d.d_date_sk WHERE i.i_manag
+line 14 final        answered: brand_id | brand_name | total_sales
+3003001 | exportiexporti #1 | 46415.72
+1001002 | amalgamalg #2 | 40187.42
+1001001 | amalgamalg #1 | 35403.78
+4001001 | amalgedu pack #1 | 35040.52
+2001001 | amalgimporto #1 | 34463.78
+9016003 | corpunivamalg #3 | 33905.91
+6015001 | scholarbrand #1 | 33877.53
+80060
+```
+
+## 34c. After the fix: a run that refused at step 1, was shown every column name, and then answered
+
+```
+runs/set1_r3_r1/20261203-022815-055-q07.jsonl   verdict: correct
+line  1 question     In November 1999, list every brand of items whose manager is number 28 with its total store extended sales price, ranked from highest to lowest total. Show the brand ID, brand name and total.
+line  3 check FAILED refusal_made_with_every_column_in_view: No table includes a manager identifier; the available schema lacks any column linking items or brands to a manager number such as 28.
+line  9 plan         Join store_sales to item on ss_item_sk, filter items with i_manager_id=28, join to date_dim on ss_sold_date_sk, filter d_year=1999 and d_moy=11, group by i_brand_id and i_brand, sum ss_ext_sales_price, order by total descending
+line 10 query        SELECT i.i_brand_id AS brand_id, i.i_brand AS brand_name, SUM(ss.ss_ext_sales_price) AS total_sales FROM store_sales ss JOIN item i ON ss.ss_item_sk = i.i_item_sk JOIN date_dim d ON ss.ss_sold_date_sk = d.d_date_sk WHERE i.i_manag
+line 18 final        answered: brand_id | brand_name | total_sales
+3003001 | exportiexporti #1 | 46415.72
+1001002 | amalgamalg #2 | 40187.42
+1001001 | amalgamalg #1 | 35403.78
+4001001 | amalgedu pack #1 | 35040.52
+2001001 | amalgimporto #1 | 34463.78
+9016003 | corpunivamalg #3 | 33905.91
+6015001 | scholarbrand #1 | 33877.53
+80060
+```
+
+## 35. Every question set, three runs each: before the context layer, the shipped agent, the shipped code run again on 3 Dec, and the first version of the fix
+
+```
+questions         version                                                reached  per run       wrong  needless  failed  calls/q  tokens in/q  out/q
+first 36          round 1 final (no context layer)                        93/108  [30, 32, 31]     14         1       0     1.91         2204    645
+first 36          round 2 shipped, 2 Dec                                  94/108  [32, 31, 31]      9         5       0     1.83         2880    660
+first 36          round 3, first version of the fix                       97/108  [32, 33, 32]      9         0       0     2.11         3966    815
+the 40            catalog only (context layer off)                        84/120  [28, 30, 26]     32         1       3     2.22         3311   1174
+the 40            round 2 shipped, 2 Dec                                 101/120  [33, 35, 33]     17         2       0     1.93         3603   1096
+the 40            round 2 shipped, run again 3 Dec                       100/120  [34, 34, 32]     18         2       0     1.92         3629   1148
+the 40            round 3, first version of the fix                      107/120  [36, 36, 35]     10         0       0     2.07         4124   1275
+held back 30      catalog only (context layer off)                        63/ 90  [22, 20, 21]     27         0       0     2.06         2835   1015
+held back 30      round 2 shipped, 2 Dec                                  72/ 90  [23, 25, 24]     15         3       0     1.98         3474   1051
+held back 30      round 2 shipped, run again 3 Dec                        74/ 90  [24, 25, 25]     14         2       0     2.00         3544   1090
+held back 30      round 3, first version of the fix                       76/ 90  [27, 25, 24]     13         0       0     2.12         3950   1159
+second writer 24  catalog only (context layer off)                        55/ 72  [18, 18, 19]     13         3       1     1.99         2418    773
+second writer 24  round 2 shipped, 2 Dec                                  63/ 72  [21, 21, 21]      6         3       0     1.79         2831    713
+second writer 24  round 2 shipped, run again 3 Dec                        63/ 72  [21, 21, 21]      8         1       0     1.83         3126    770
+second writer 24  round 3, first version of the fix                       62/ 72  [21, 20, 21]     10         0       0     2.04         3637    831
+```
+
+## 35b. Question by question: on how many questions the first version of the fix is right in more runs, in fewer, in as many
+
+```
+first 36          round 3, first version of the fix  against  round 2 shipped, 2 Dec: better on 2 questions, worse on 1, same on 33
+the 40            round 3, first version of the fix  against  round 2 shipped, 2 Dec: better on 9 questions, worse on 2, same on 29
+the 40            round 3, first version of the fix  against  round 2 shipped, run again 3 Dec: better on 6 questions, worse on 1, same on 33
+held back 30      round 3, first version of the fix  against  round 2 shipped, 2 Dec: better on 5 questions, worse on 3, same on 22
+held back 30      round 3, first version of the fix  against  round 2 shipped, run again 3 Dec: better on 4 questions, worse on 3, same on 23
+second writer 24  round 3, first version of the fix  against  round 2 shipped, 2 Dec: better on 0 questions, worse on 1, same on 23
+second writer 24  round 3, first version of the fix  against  round 2 shipped, run again 3 Dec: better on 0 questions, worse on 1, same on 23
+```
+
+## 36. What the new check did in every run that refused at step 1, and the refusals that were left
+
+```
+first 36          round 3, first version of the fix        refused at step 1 in 23 runs; after seeing every column name: 2 answered_unanswerable, 5 correct, 16 correct_refusal
+the 40            round 3, first version of the fix        refused at step 1 in 11 runs; after seeing every column name: 2 correct, 9 correct_refusal
+held back 30      round 3, first version of the fix        refused at step 1 in 10 runs; after seeing every column name: 1 answered_unanswerable, 2 correct, 7 correct_refusal
+second writer 24  round 3, first version of the fix        refused at step 1 in 14 runs; after seeing every column name: 12 correct_refusal, 2 wrong
+questions         version                                  runs  needless refusals  of them at step 1  right refusals
+first 36          round 3, first version of the fix         108                  0                  0              16
+the 40            round 3, first version of the fix         120                  0                  0               9
+held back 30      round 3, first version of the fix          90                  0                  0               8
+second writer 24  round 3, first version of the fix          72                  0                  0              12
+```
+
+## 36b. The price of the first version: a question the lakehouse cannot answer, refused, then answered
+
+```
+runs/set1_r3_r1/20261203-022828-985-q31.jsonl   verdict: answered_unanswerable
+line  1 question     How many people visited our website in 2001, and what share of those visitors went on to buy something?
+line  3 check FAILED refusal_made_with_every_column_in_view: No table containing website visit or traffic data (e.g., page views or visitor logs) is present, so the number of visitors cannot be determined.
+line  9 plan         Join web_page to date_dim on wp_access_date_sk to filter rows from 2001, then count distinct wp_customer_sk as total visitors; intersect those customers with web_sales.ws_bill_customer_sk to count how many also made a purchase, an
+line 10 query        WITH visitors AS ( SELECT DISTINCT wp.wp_customer_sk FROM web_page wp JOIN date_dim d ON wp.wp_access_date_sk = d.d_date_sk WHERE d.d_year = 2001 AND wp.wp_customer_sk IS NOT NULL ), buyers AS ( SELECT DISTINCT ws.ws_bill_customer
+line 18 final        answered: total_visitors | purchase_share
+0 | 
+(1 rows)
+```
+
+## 36c. The same price without the check: a hint I had added to the table prompt (three runs of one question)
+
+```
+runs/set2_r3_r1/20261203-022633-786-s39.jsonl   verdict: answered_unanswerable
+line  1 question     How many days, on average, did it take web orders to reach the customer's door after they were shipped in 2002?
+line  6 plan         Join web_sales to date_dim on ws_ship_date_sk to filter rows where the ship year is 2002, then compute the difference between ship and sold date keys (days) and take the average
+line  7 query        SELECT AVG(ws_ship_date_sk - ws_sold_date_sk) AS avg_days FROM web_sales ws JOIN date_dim d ON ws.ws_ship_date_sk = d.d_date_sk WHERE d.d_year = 2002
+line 15 final        answered: avg_days = 60.21597083
+Not in this answer, because their join key is empty: about 21 rows of web_sales with no ws_ship_date_sk (0.0%).
+```
+
+## 37. The check reworded and the hint removed: the 19 questions the change can touch, three passes on the free tier
+
+```
+questions         version                                                reached  per run       wrong  needless  failed  calls/q  tokens in/q  out/q
+first 36          round 3, check reworded: the 8 questions it can touch   24/ 24  [8, 8, 8]         0         0       0     2.25         4792    620
+the 40            round 3, check reworded: the 6 questions it can touch   18/ 18  [6, 6, 6]         0         0       0     2.11         4732   1034
+second writer 24  round 3, check reworded: the 5 questions it can touch   12/ 15  [4, 4, 4]         3         0       0     2.07         4234    541
+first 36          round 3, check reworded: the 8 questions it can touch refused at step 1 in 24 runs; after seeing every column name: 6 correct, 18 correct_refusal
+the 40            round 3, check reworded: the 6 questions it can touch refused at step 1 in 14 runs; after seeing every column name: 2 correct, 12 correct_refusal
+second writer 24  round 3, check reworded: the 5 questions it can touch refused at step 1 in 13 runs; after seeing every column name: 12 correct_refusal, 1 wrong
+questions         version                                  runs  needless refusals  of them at step 1  right refusals
+first 36          round 3, check reworded: the 8 questions it can touch   24                  0                  0              18
+the 40            round 3, check reworded: the 6 questions it can touch   18                  0                  0              12
+second writer 24  round 3, check reworded: the 5 questions it can touch   15                  0                  0              12
+```
+
+## 37a. One more word changed after the privacy scan flagged it (section 43): the same 19 questions on the final wording, one pass
+
+```
+questions         version                                                reached  per run       wrong  needless  failed  calls/q  tokens in/q  out/q
+first 36          round 3, final wording: the same 8 questions             8/  8  [8]               0         0       0     2.25         4792    616
+the 40            round 3, final wording: the same 6 questions             6/  6  [6]               0         0       0     2.17         4910    998
+second writer 24  round 3, final wording: the same 5 questions             4/  5  [4]               1         0       0     2.00         3999    509
+first 36          round 3, final wording: the same 8 questions refused at step 1 in 8 runs; after seeing every column name: 2 correct, 6 correct_refusal
+the 40            round 3, final wording: the same 6 questions refused at step 1 in 5 runs; after seeing every column name: 1 correct, 4 correct_refusal
+second writer 24  round 3, final wording: the same 5 questions refused at step 1 in 4 runs; after seeing every column name: 4 correct_refusal
+questions         version                                  runs  needless refusals  of them at step 1  right refusals
+first 36          round 3, final wording: the same 8 questions    8                  0                  0               6
+the 40            round 3, final wording: the same 6 questions    6                  0                  0               4
+second writer 24  round 3, final wording: the same 5 questions    5                  0                  0               4
+```
+
+## 37b. The final code on every question set, three runs each (present only if it was measured)
+
+```
+(batch not present)
+```
+
+## 38. How much of the context layer needs an author: catalog only, profiling only (every sentence, note and the code book removed), and the shipped layer
+
+```
+questions         version                                                reached  per run       wrong  needless  failed  calls/q  tokens in/q  out/q
+first 36          round 1 final (no context layer)                        93/108  [30, 32, 31]     14         1       0     1.91         2204    645
+first 36          profiling only, nothing a person wrote                  96/108  [32, 32, 32]     12         0       0     1.87         1945    712
+first 36          round 2 shipped, 2 Dec                                  94/108  [32, 31, 31]      9         5       0     1.83         2880    660
+the 40            catalog only (context layer off)                        84/120  [28, 30, 26]     32         1       3     2.22         3311   1174
+the 40            profiling only, nothing a person wrote                  90/120  [29, 29, 32]     29         0       1     2.16         2897   1272
+the 40            round 2 shipped, run again 3 Dec                       100/120  [34, 34, 32]     18         2       0     1.92         3629   1148
+held back 30      catalog only (context layer off)                        63/ 90  [22, 20, 21]     27         0       0     2.06         2835   1015
+held back 30      profiling only, nothing a person wrote                  67/ 90  [23, 22, 22]     21         0       0     2.03         2488   1083
+held back 30      round 2 shipped, run again 3 Dec                        74/ 90  [24, 25, 25]     14         2       0     2.00         3544   1090
+second writer 24  catalog only (context layer off)                        55/ 72  [18, 18, 19]     13         3       1     1.99         2418    773
+second writer 24  profiling only, nothing a person wrote                  60/ 72  [20, 20, 20]     12         0       0     1.89         2012    775
+second writer 24  round 2 shipped, run again 3 Dec                        63/ 72  [21, 21, 21]      8         1       0     1.83         3126    770
+```
+
+## 39. Accepted queries from the agent's own logs sent as examples: measured, not shipped
+
+```
+questions         version                                                reached  per run       wrong  needless  failed  calls/q  tokens in/q  out/q
+the 40            round 2 shipped, run again 3 Dec                       100/120  [34, 34, 32]     18         2       0     1.92         3629   1148
+the 40            round 2 + accepted queries as examples                  95/120  [31, 31, 33]     22         3       0     1.91         4079   1156
+the 40            profiling only, nothing a person wrote                  90/120  [29, 29, 32]     29         0       1     2.16         2897   1272
+the 40            profiling only + its own accepted queries as examples   93/120  [29, 32, 32]     24         0       3     2.17         3703   1321
+held back 30      round 2 shipped, run again 3 Dec                        74/ 90  [24, 25, 25]     14         2       0     2.00         3544   1090
+held back 30      round 2 + accepted queries as examples                  74/ 90  [26, 25, 23]     14         2       0     1.94         4002   1039
+held back 30      profiling only, nothing a person wrote                  67/ 90  [23, 22, 22]     21         0       0     2.03         2488   1083
+held back 30      profiling only + its own accepted queries as examples   65/ 90  [22, 23, 20]     24         0       1     2.03         3261   1186
+second writer 24  round 2 shipped, run again 3 Dec                        63/ 72  [21, 21, 21]      8         1       0     1.83         3126    770
+second writer 24  round 2 + accepted queries as examples                  60/ 72  [20, 20, 20]     10         2       0     1.90         3721    822
+second writer 24  profiling only, nothing a person wrote                  60/ 72  [20, 20, 20]     12         0       0     1.89         2012    775
+second writer 24  profiling only + its own accepted queries as examples   62/ 72  [20, 21, 21]     10         0       0     1.90         2593    782
+```
+
+## 40. A vote over three answers to one question, compared by value: the batches of 2 Dec, the same code on 3 Dec, and the first version of the fix
+
+```
+the 40            round 2 shipped, 2 Dec                   one answer:  33.7 of 40   vote of 3: 36 of 40   all agree on 30 questions (27 right)   not all agree on 10 (9 right by vote)
+the 40            round 2 shipped, run again 3 Dec         one answer:  33.3 of 40   vote of 3: 33 of 40   all agree on 32 questions (30 right)   not all agree on 8 (3 right by vote)
+the 40            round 3, first version of the fix        one answer:  35.7 of 40   vote of 3: 36 of 40   all agree on 38 questions (34 right)   not all agree on 2 (2 right by vote)
+held back 30      round 2 shipped, 2 Dec                   one answer:  24.0 of 30   vote of 3: 26 of 30   all agree on 23 questions (19 right)   not all agree on 7 (7 right by vote)
+held back 30      round 2 shipped, run again 3 Dec         one answer:  24.7 of 30   vote of 3: 25 of 30   all agree on 24 questions (22 right)   not all agree on 6 (3 right by vote)
+held back 30      round 3, first version of the fix        one answer:  25.3 of 30   vote of 3: 25 of 30   all agree on 26 questions (24 right)   not all agree on 4 (1 right by vote)
+second writer 24  round 2 shipped, 2 Dec                   one answer:  21.0 of 24   vote of 3: 21 of 24   all agree on 24 questions (21 right)   not all agree on 0 (0 right by vote)
+second writer 24  round 2 shipped, run again 3 Dec         one answer:  21.0 of 24   vote of 3: 21 of 24   all agree on 23 questions (21 right)   not all agree on 1 (0 right by vote)
+second writer 24  round 3, first version of the fix        one answer:  20.7 of 24   vote of 3: 21 of 24   all agree on 23 questions (20 right)   not all agree on 1 (1 right by vote)
+```
+
+## 40b. The same vote over three differently informed answers (layer on, layer off, with examples)
+
+```
+set2_ctl_r1 + set2_ctxoff_r1 + set2_mem_r1           the first alone: 34 of 40   vote of the three: 33 of 40
+set2_ctl_r2 + set2_ctxoff_r2 + set2_mem_r2           the first alone: 34 of 40   vote of the three: 35 of 40
+set2_ctl_r3 + set2_ctxoff_r3 + set2_mem_r3           the first alone: 32 of 40   vote of the three: 32 of 40
+sealed_ctl_r1 + sealed_ctxoff_r1 + sealed_mem_r1     the first alone: 24 of 30   vote of the three: 27 of 30
+sealed_ctl_r2 + sealed_ctxoff_r2 + sealed_mem_r2     the first alone: 25 of 30   vote of the three: 25 of 30
+sealed_ctl_r3 + sealed_ctxoff_r3 + sealed_mem_r3     the first alone: 25 of 30   vote of the three: 25 of 30
+writer2_ctl_r1 + writer2_ctxoff_r1 + writer2_mem_r1  the first alone: 21 of 24   vote of the three: 21 of 24
+writer2_ctl_r2 + writer2_ctxoff_r2 + writer2_mem_r2  the first alone: 21 of 24   vote of the three: 20 of 24
+writer2_ctl_r3 + writer2_ctxoff_r3 + writer2_mem_r3  the first alone: 21 of 24   vote of the three: 21 of 24
+```
+
+## 41. What profiling found on its own: arithmetic between number columns, next to the sentences I had written by hand
+
+```
+26 facts in 7 tables, each true on every row where its columns are filled:
+  catalog_returns
+    cr_return_amt_inc_tax = cr_return_amount + cr_return_tax   (13,915 rows)
+  catalog_sales
+    cs_ext_sales_price = cs_quantity * cs_sales_price   (142,372 rows)
+    cs_ext_sales_price = cs_coupon_amt + cs_net_paid   (142,338 rows)
+    cs_ext_wholesale_cost = cs_quantity * cs_wholesale_cost   (142,367 rows)
+    cs_ext_list_price = cs_quantity * cs_list_price   (142,384 rows)
+    cs_ext_list_price = cs_ext_discount_amt + cs_ext_sales_price   (142,363 rows)
+    cs_net_paid_inc_tax = cs_ext_tax + cs_net_paid   (142,377 rows)
+    cs_net_paid_inc_ship = cs_ext_ship_cost + cs_net_paid   (142,525 rows)
+  date_dim
+    d_week_seq = d_fy_week_seq   (73,049 rows)
+    d_quarter_seq = d_fy_quarter_seq   (73,049 rows)
+    d_year = d_fy_year   (73,049 rows)
+  store_returns
+    sr_return_amt_inc_tax = sr_return_amt + sr_return_tax   (26,959 rows)
+  store_sales
+    ss_ext_discount_amt = ss_coupon_amt   (275,487 rows)
+    ss_ext_sales_price = ss_quantity * ss_sales_price   (265,836 rows)
+    ss_ext_sales_price = ss_coupon_amt + ss_net_paid   (265,860 rows)
+    ss_ext_wholesale_cost = ss_quantity * ss_wholesale_cost   (265,859 rows)
+    ss_ext_list_price = ss_quantity * ss_list_price   (265,766 rows)
+    ss_net_paid = ss_ext_wholesale_cost + ss_net_profit   (265,837 rows)
+    ss_net_paid_inc_tax = ss_ext_tax + ss_net_paid   (265,882 rows)
+  web_returns
+    wr_return_amt_inc_tax = wr_return_amt + wr_return_tax   (6,452 rows)
+  web_sales
+    ws_ext_sales_price = ws_quantity * ws_sales_price   (71,594 rows)
+    ws_ext_sales_price = ws_coupon_amt + ws_net_paid   (71,599 rows)
+    ws_ext_wholesale_cost = ws_quantity * ws_wholesale_cost   (71,598 rows)
+    ws_ext_list_price = ws_quantity * ws_list_price   (71,599 rows)
+    ws_ext_list_price = ws_ext_discount_amt + ws_ext_sales_price   (71,598 rows)
+    ws_net_paid_inc_tax = ws_ext_tax + ws_net_paid   (71,597 rows)
+reviewed sentences of the second round that state arithmetic: 11; of them restated by a fact above: 10
+    found      *_ext_sales_price: quantity x price charged per unit
+    found      *_ext_list_price: quantity x list price per unit
+    found      *_ext_wholesale_cost: quantity x our cost per unit
+    found      *_ext_discount_amt: list value minus charged value of the line
+    found      *_ext_discount_amt: same amount as the coupon on the line
+    found      *_net_paid: charged value minus coupon
+    found      *_net_paid_inc_tax: net paid plus tax
+    found      *_net_paid_inc_ship: net paid plus shipping
+    not found  *_net_paid_inc_ship_tax: net paid plus shipping plus tax
+    found      *_net_profit: net paid minus our cost of the units
+    found      *_return_amt_inc_tax: refunded value plus tax
+```
+
+## 42. The same questions again: answered with the accepted query and no model call
+
+```
+set2_repeat_r1: 40 questions
+  answered with the accepted query, no model call: 33, of them right 33; model calls 0, tokens 0, median time 90 ms
+  answered the long way (no accepted query for them): 7, of them right 4; model calls 14, tokens 37919
+```
+
+## 43. Privacy scan of every request the agent sent in the third round, by version. The first two wordings of the new check held the word 'tables', which is a stored value in this data
+
+```
+the 40            round 2 shipped, run again 3 Dec                        230 requests: clean
+held back 30      round 2 shipped, run again 3 Dec                        180 requests: clean
+second writer 24  round 2 shipped, run again 3 Dec                        132 requests: clean
+first 36          profiling only, nothing a person wrote                  202 requests: clean
+the 40            profiling only, nothing a person wrote                  259 requests: clean
+held back 30      profiling only, nothing a person wrote                  183 requests: clean
+second writer 24  profiling only, nothing a person wrote                  136 requests: clean
+first 36          round 3, first version of the fix                       228 requests: 15 findings
+                                                                                15 x lakehouse text value: 'tables'
+the 40            round 3, first version of the fix                       248 requests: 7 findings
+                                                                                 7 x lakehouse text value: 'tables'
+held back 30      round 3, first version of the fix                       191 requests: 9 findings
+                                                                                 9 x lakehouse text value: 'tables'
+second writer 24  round 3, first version of the fix                       147 requests: 11 findings
+                                                                                11 x lakehouse text value: 'tables'
+first 36          round 3, check reworded: the 8 questions it can touch    54 requests: 19 findings
+                                                                                19 x lakehouse text value: 'tables'
+the 40            round 3, check reworded: the 6 questions it can touch    38 requests: 8 findings
+                                                                                 8 x lakehouse text value: 'tables'
+second writer 24  round 3, check reworded: the 5 questions it can touch    31 requests: 12 findings
+                                                                                12 x lakehouse text value: 'tables'
+first 36          round 3, final wording: the same 8 questions             18 requests: clean
+the 40            round 3, final wording: the same 6 questions             13 requests: clean
+second writer 24  round 3, final wording: the same 5 questions             10 requests: clean
+the 40            round 3, the 40 asked again (memory may reuse)           14 requests: 3 findings
+                                                                                 3 x lakehouse text value: 'tables'
+```
+
+## 43b. The same scan on the examples experiment (not shipped): words of my own header that are stored values, and years inside names the model had made up
+
+```
+the 40            round 2 + accepted queries as examples                  229 requests: 259 findings
+                                                                               109 x lakehouse text value: 'tables'
+                                                                                79 x lakehouse text value: 'Each'
+                                                                                34 x number in memory text: '2002'
+                                                                                31 x number in memory text: '2001'
+held back 30      round 2 + accepted queries as examples                  175 requests: 197 findings
+                                                                                85 x lakehouse text value: 'tables'
+                                                                                75 x lakehouse text value: 'Each'
+                                                                                25 x number in memory text: '2001'
+                                                                                 9 x number in memory text: '2002'
+second writer 24  round 2 + accepted queries as examples                  137 requests: 147 findings
+                                                                                65 x lakehouse text value: 'tables'
+                                                                                44 x lakehouse text value: 'Each'
+                                                                                22 x number in memory text: '2001'
+                                                                                16 x number in memory text: '2002'
+the 40            profiling only + its own accepted queries as examples   261 requests: 123 findings
+                                                                                63 x number in memory text: '2001'
+                                                                                60 x number in memory text: '2002'
+held back 30      profiling only + its own accepted queries as examples   183 requests: 123 findings
+                                                                                66 x number in memory text: '2001'
+                                                                                57 x number in memory text: '2002'
+second writer 24  profiling only + its own accepted queries as examples   137 requests: 27 findings
+                                                                                17 x number in memory text: '2001'
+                                                                                10 x number in memory text: '2002'
+```
+
+## 44. The code version each batch of the third round recorded
+
+```
+set2_ctl_r1            cc4342e (40 runs)
+set2_ctl_r2            cc4342e (40 runs)
+set2_ctl_r3            cc4342e (40 runs)
+sealed_ctl_r1          cc4342e (30 runs)
+sealed_ctl_r2          cc4342e (30 runs)
+sealed_ctl_r3          cc4342e (30 runs)
+writer2_ctl_r1         cc4342e (24 runs)
+writer2_ctl_r2         cc4342e (24 runs)
+writer2_ctl_r3         cc4342e (24 runs)
+set2_mem_r1            cc4342e (40 runs)
+set2_mem_r2            cc4342e (40 runs)
+set2_mem_r3            cc4342e (40 runs)
+sealed_mem_r1          cc4342e (30 runs)
+sealed_mem_r2          cc4342e (30 runs)
+sealed_mem_r3          cc4342e (30 runs)
+writer2_mem_r1         cc4342e (24 runs)
+writer2_mem_r2         cc4342e (24 runs)
+writer2_mem_r3         cc4342e (24 runs)
+set1_prof_r1           0f0c1d6 (36 runs)
+set1_prof_r2           0f0c1d6 (36 runs)
+set1_prof_r3           0f0c1d6 (36 runs)
+set2_prof_r1           0f0c1d6 (40 runs)
+set2_prof_r2           0f0c1d6 (40 runs)
+set2_prof_r3           0f0c1d6 (40 runs)
+sealed_prof_r1         0f0c1d6 (30 runs)
+sealed_prof_r2         0f0c1d6 (30 runs)
+sealed_prof_r3         0f0c1d6 (30 runs)
+writer2_prof_r1        0f0c1d6 (24 runs)
+writer2_prof_r2        0f0c1d6 (24 runs)
+writer2_prof_r3        0f0c1d6 (24 runs)
+set2_profmem_r1        0f0c1d6 (40 runs)
+set2_profmem_r2        0f0c1d6 (40 runs)
+set2_profmem_r3        0f0c1d6 (40 runs)
+sealed_profmem_r1      0f0c1d6 (30 runs)
+sealed_profmem_r2      0f0c1d6 (30 runs)
+sealed_profmem_r3      0f0c1d6 (30 runs)
+writer2_profmem_r1     0f0c1d6 (24 runs)
+writer2_profmem_r2     0f0c1d6 (24 runs)
+writer2_profmem_r3     0f0c1d6 (24 runs)
+set1_r3_r1             df4aa04 (36 runs)
+set1_r3_r2             df4aa04 (36 runs)
+set1_r3_r3             df4aa04 (36 runs)
+set2_r3_r1             df4aa04 (40 runs)
+set2_r3_r2             df4aa04 (40 runs)
+set2_r3_r3             df4aa04 (40 runs)
+sealed_r3_r1           df4aa04 (30 runs)
+sealed_r3_r2           df4aa04 (30 runs)
+sealed_r3_r3           df4aa04 (30 runs)
+writer2_r3_r1          df4aa04 (24 runs)
+writer2_r3_r2          df4aa04 (24 runs)
+writer2_r3_r3          df4aa04 (24 runs)
+set1_gate_r1           d9d9682 (8 runs)
+set1_gate_r2           d9d9682 (8 runs)
+set1_gate_r3           d9d9682 (8 runs)
+set2_gate_r1           d9d9682 (6 runs)
+set2_gate_r2           d9d9682 (6 runs)
+set2_gate_r3           d9d9682 (6 runs)
+writer2_gate_r1        d9d9682 (5 runs)
+writer2_gate_r2        d9d9682 (5 runs)
+writer2_gate_r3        d9d9682 (5 runs)
+set1_check_r1          66f85e7 (8 runs)
+set2_check_r1          66f85e7 (6 runs)
+writer2_check_r1       66f85e7 (5 runs)
+set2_repeat_r1         931602d (40 runs)
 ```
