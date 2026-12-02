@@ -8,3 +8,4 @@ lake/
 runs/demo_replay/
 lake_twin/
 .spend/
+memory/accepted.jsonl

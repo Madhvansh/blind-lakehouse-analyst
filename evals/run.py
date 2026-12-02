@@ -45,6 +45,9 @@ def main():
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--context", default="on", choices=["on", "off"],
                         help="off = the catalog-only agent: names, types and counts, no context layer")
+    parser.add_argument("--memory", default="on", choices=["on", "off", "repeat"],
+                        help="on = accepted queries of OTHER questions may be used (a question never sees its own); "
+                             "off = no memory; repeat = a question may reuse its own accepted query")
     parser.add_argument("--show-values", action="store_true",
                         help="EXPERIMENT, not the shipped agent: also send the model the values of small text columns")
     args = parser.parse_args()
@@ -62,11 +65,14 @@ def main():
         catalog = ValuesShown()
     from agent.context import attach
     attach(catalog, on=args.context == "on" and not args.show_values)
+    from agent import memory
+    memory.attach(catalog, on=args.memory != "off" and not args.show_values)
 
     def one(q: dict) -> dict:
         if not hasattr(local, "sandbox"):
             local.sandbox = Sandbox()  # one query process per worker thread, never shared
-        final = answer(q["question"], llm, local.sandbox, catalog, out, label=q["id"])
+        final = answer(q["question"], llm, local.sandbox, catalog, out, label=q["id"],
+                       leave_out=None if args.memory == "repeat" else q["id"])
         end = runlog.read(final["log"])[-1]
         result = {"columns": final.get("columns", []), "rows": final.get("rows", [])}
         return {"id": q["id"], "set": q["set"], "category": q["category"], "expect": q["expect"],

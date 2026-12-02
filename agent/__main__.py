@@ -1,4 +1,4 @@
-"""Command line.  python -m agent setup | ask "question" | show LOG | verify LOG | replay LOG"""
+"""Command line.  python -m agent setup | ask "question" | show LOG | verify LOG | replay LOG | accept LOG | learn"""
 import argparse
 import sys
 from pathlib import Path
@@ -6,14 +6,16 @@ from pathlib import Path
 from . import config, runlog
 
 
-def _agent(args, recording=None, context=True):
+def _agent(args, recording=None, context=True, memory=True):
     from .engine import Sandbox
     from .lake import Catalog
     from .llm import LLM
     if not config.CATALOG.exists():
         sys.exit("The lakehouse is not built yet. Run:  python -m agent setup")
+    from . import memory as accepted
     from .context import attach
-    return LLM(args.provider, args.model, recording=recording), Sandbox(), attach(Catalog(), on=context)
+    catalog = accepted.attach(attach(Catalog(), on=context), on=memory)
+    return LLM(args.provider, args.model, recording=recording), Sandbox(), catalog
 
 
 def cmd_setup(args):
@@ -24,11 +26,31 @@ def cmd_setup(args):
           f"{sum(t['rows'] for t in tables.values()):,} rows in {config.LAKE}")
     print("snapshot:", catalog["snapshot"])
     print(catalog["context"])
+    cmd_learn(args)
+
+
+def cmd_learn(args):
+    """Build the memory from the accepted runs in runs/ (see agent/memory.py)."""
+    from . import memory
+    from .lake import Catalog
+    print(memory.summary(memory.learn(Catalog().tables)))
+
+
+def cmd_accept(args):
+    """A person says: the answer of this run is right. Its query joins the memory."""
+    from . import memory
+    path = Path(args.log).resolve()
+    if next((e for e in runlog.read(path) if e["kind"] == "final"), {}).get("outcome") != "answered":
+        sys.exit("nothing to accept: this run did not end with an answer")
+    memory.ACCEPTED.parent.mkdir(exist_ok=True)
+    with open(memory.ACCEPTED, "a", encoding="utf-8") as accepted:
+        accepted.write(path.relative_to(config.ROOT).as_posix() + "\n")
+    cmd_learn(args)
 
 
 def cmd_ask(args):
     from .workflow import answer
-    llm, sandbox, catalog = _agent(args)
+    llm, sandbox, catalog = _agent(args, memory=args.memory == "on")
     final = answer(args.question, llm, sandbox, catalog, Path(args.out))
     sandbox.close()
     print(final["answer"])
@@ -73,8 +95,9 @@ def cmd_replay(args):
     start, old = events[0], next(e for e in events if e["kind"] == "final")
     recording = {e["request_hash"]: e for e in events if e["kind"] == "model_call"}
     args.provider, args.model = start["provider"], start["model"]
-    # a recording is replayed the way it was made: with or without the context layer
-    llm, sandbox, catalog = _agent(args, recording, context=start.get("context", False))
+    # a recording is replayed the way it was made: with or without the context layer and the memory
+    llm, sandbox, catalog = _agent(args, recording, context=start.get("context", False),
+                                   memory=start.get("memory", False))
     new = answer(start["question"], llm, sandbox, catalog, Path(args.out), label="replay")
     sandbox.close()
     print("recorded:", old["outcome"], "|", old["answer"].splitlines()[0])
@@ -107,7 +130,12 @@ def main():
         run=cmd_demo, provider="groq", model=None)
     ask = sub.add_parser("ask", help="answer one question")
     ask.add_argument("question")
+    ask.add_argument("--memory", default="on", choices=["on", "off"], help="off = do not use accepted queries")
     ask.set_defaults(run=cmd_ask)
+    sub.add_parser("learn", help="rebuild the memory from the accepted runs").set_defaults(run=cmd_learn)
+    accept = sub.add_parser("accept", help="mark the answer of a run as right; its query joins the memory")
+    accept.add_argument("log")
+    accept.set_defaults(run=cmd_accept)
     show = sub.add_parser("show", help="print a run log as text")
     show.add_argument("log")
     show.set_defaults(run=cmd_show)

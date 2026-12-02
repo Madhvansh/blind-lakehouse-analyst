@@ -13,7 +13,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from agent import config, runlog
+from agent import config, memory, runlog
 from agent.context import attach
 from agent.engine import Sandbox
 from agent.lake import Catalog
@@ -23,7 +23,8 @@ from agent.workflow import answer
 
 def replay(batches: list) -> dict:
     sandbox, counts, different = Sandbox(), collections.Counter(), []
-    catalogs = {flag: attach(Catalog(), on=flag) for flag in (True, False)}
+    catalogs = {(layer, remembered): memory.attach(attach(Catalog(), on=layer), on=remembered)
+                for layer in (True, False) for remembered in (True, False)}
     out = Path(tempfile.mkdtemp(prefix="replay_"))
     for batch in batches:
         for path in sorted((config.RUNS / batch).glob("*.jsonl")):
@@ -33,7 +34,10 @@ def replay(batches: list) -> dict:
             start, old = events[0], next(e for e in events if e["kind"] == "final")
             recording = {e["request_hash"]: e for e in events if e["kind"] == "model_call"}
             llm = LLM(start["provider"], start["model"], recording=recording)
-            new = answer(start["question"], llm, sandbox, catalogs[bool(start.get("context", False))], out, label="replay")
+            catalog = catalogs[(bool(start.get("context", False)), bool(start.get("memory", False)))]
+            # a measured run never saw its own accepted query; the question id is the end of the file name
+            new = answer(start["question"], llm, sandbox, catalog, out, label="replay",
+                         leave_out=path.stem.rsplit("-", 1)[-1])
             same = (old["outcome"], old.get("fingerprint"), old.get("sql")) == (new["outcome"], new.get("fingerprint"), new.get("sql"))
             diverged = any(e["kind"] == "diverged" for e in runlog.read(new["log"]))
             verdict = "same" if same else "diverged" if diverged else "different"

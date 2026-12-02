@@ -1,0 +1,11 @@
+{
+ "what_this_is": "The batches whose scored runs count as accepted answers. python -m agent learn keeps one query per question the scorer marked correct. These are the shipped agent's runs on the first two question sets; the two later sets are never in the memory, so they measure it.",
+ "accepted_batches": [
+  "set1_round2_r1",
+  "set1_round2_r2",
+  "set1_round2_r3",
+  "set2_round2_r1",
+  "set2_round2_r2",
+  "set2_round2_r3"
+ ]
+}

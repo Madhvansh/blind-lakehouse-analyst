@@ -102,9 +102,26 @@ def _tool(log, step: str, name: str, tool_input: dict, call):
     return output
 
 
-def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog) -> dict:
+def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog, leave_out: str = None) -> dict:
     ask = {"role": "user", "origin": "user", "text": "Question: " + question}
     layer = getattr(catalog, "layer", None)  # the context layer, or None for the catalog-only agent
+    memory = getattr(catalog, "memory", None)  # accepted queries from earlier runs (agent/memory.py), or None
+
+    # 0 the same question again: run the accepted query on today's data. No model call.
+    known = memory.exact(question, leave_out) if memory else None
+    if known:
+        _tool(log, "memory", "memory_same_question", {"question": question},
+              lambda: {"entry": known["id"], "source": known["source"], "sql": known["sql"]})
+        log.event("plan", answerable=True, tables=known["tables"], attempt=1,
+                  approach=f"This question was answered before and the answer was accepted ({known['source']}). "
+                           "Run that query again on today's data. No model call.")
+        final, complaint, _ = _check_and_run(known["sql"], question, sandbox, catalog, log, False)
+        if final:
+            final["answer"] += ("\nNote: this is the query accepted for the same question in an earlier run "
+                                f"({known['source']}), run again now. No model was called.")
+            return {**final, "from_memory": known["source"]}
+        # the data or the engine changed under the accepted query: answer the question the long way
+        log.event("gate", step="memory", check="accepted_query_still_passes", passed=False, complaint=complaint)
 
     # 1 pick tables
     parts = [{"role": "system", "origin": "static", "text": PICK_PROMPT}, ask,
@@ -142,6 +159,11 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog) -> dict:
         # 3 plan + SQL, 4 check, 5 run. A failed check sends the complaint back to step 3.
         parts = [{"role": "system", "origin": "static", "text": WRITE_PROMPT}, ask,
                  {"role": "user", "origin": "context" if layer else "catalog", "text": "Columns:\n" + cards}]
+        # 2b the accepted queries nearest to this question, by the tables just picked
+        examples = (_tool(log, "lookup", "memory_lookup", {"question": question, "tables": tables},
+                          lambda: memory.nearest(question, tables, leave_out)) if memory else [])
+        if examples:
+            parts.append({"role": "user", "origin": "memory", "text": memory.render(examples)})
         more_tables = []
         for attempt in range(1 + config.MAX_SQL_RETRIES):
             draft = parse_json(llm.chat(log, "write_sql", parts))
@@ -239,9 +261,12 @@ def _check_and_run(sql: str, question: str, sandbox, catalog, log, may_ask_about
 
 
 def answer(question: str, llm: LLM, sandbox, catalog, runs_dir=config.RUNS, label: str = "",
-           steps=None, mode: str = "steps") -> dict:
-    """Run one question end to end and write its log. Returns the final event plus the log path."""
-    steps = steps or _steps
+           steps=None, mode: str = "steps", leave_out: str = None) -> dict:
+    """Run one question end to end and write its log. Returns the final event plus the log path.
+    `leave_out` names one memory entry that this run may not use (the measured question's own answer)."""
+    if steps is None:
+        def steps(*args):
+            return _steps(*args, leave_out=leave_out)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")[:-3]  # to the millisecond: ids never collide
     run_id = f"{stamp}-{label or hashlib.sha256(question.encode()).hexdigest()[:6]}"
     log = RunLog(run_id, runs_dir)
@@ -249,7 +274,7 @@ def answer(question: str, llm: LLM, sandbox, catalog, runs_dir=config.RUNS, labe
     log.event("run_start", question=question, outcome_sentence=sentence, snapshot=catalog.snapshot,
               provider=llm.provider, model=llm.model, mode=mode, prompts=PROMPT_VERSION, code=CODE_VERSION,
               context=getattr(catalog, "layer", None) is not None,
-              replay=llm.recording is not None)
+              memory=getattr(catalog, "memory", None) is not None, replay=llm.recording is not None)
     try:
         final = steps(question, llm, sandbox, catalog, log)
     except Exception as error:  # a run always ends with a final event, even when something breaks

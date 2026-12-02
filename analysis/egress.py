@@ -32,7 +32,7 @@ from agent import config, privacy, runlog
 from agent.lake import Catalog
 from agent.privacy import whole_word_hits  # noqa: F401  (tests import it from here)
 
-SCANNED = ("catalog", "context", "validator")
+SCANNED = ("catalog", "context", "validator", "memory")
 
 
 def lake_text_values() -> set:
@@ -85,6 +85,10 @@ def scan(batches: list) -> list:
                     found += [("cell of this run's result", c) for c in whole_word_hits(text, result_cells)]
                     if origin == "validator":
                         found += [("number in validator text", n) for n in re.findall(r"\d+\.\d+|\d{5,}", text)]
+                    elif origin == "memory":  # accepted queries of earlier runs: no quoted value, no long number
+                        queries = " ".join(re.findall(r"Query: (.*?)(?=\s+\d+\. Question:|\Z)", text, re.S))
+                        found += [("quoted value in memory text", q) for q in re.findall(r"'([^'?][^']*)'", queries)]
+                        found += [("number in memory text", n) for n in re.findall(r"\d+\.\d+|\d{4,}", text)]
                     else:
                         found += [(f"number in {origin} text that is not a catalog count", n)
                                   for n in stray_numbers(text, counts)]
