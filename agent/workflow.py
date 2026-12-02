@@ -274,6 +274,7 @@ def answer(question: str, llm: LLM, sandbox, catalog, runs_dir=config.RUNS, labe
     log.event("run_start", question=question, outcome_sentence=sentence, snapshot=catalog.snapshot,
               provider=llm.provider, model=llm.model, mode=mode, prompts=PROMPT_VERSION, code=CODE_VERSION,
               context=getattr(catalog, "layer", None) is not None,
+              sentences=not getattr(getattr(catalog, "layer", None), "profiled_only", False),
               memory=getattr(catalog, "memory", None) is not None, replay=llm.recording is not None)
     try:
         final = steps(question, llm, sandbox, catalog, log)

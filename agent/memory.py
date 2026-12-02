@@ -28,18 +28,19 @@ stored value after that is left out of the memory. The same scan that checks eve
 """
 import json
 import math
+import os
 import re
 
 from . import config, privacy, runlog
 
 SOURCES = config.ROOT / "memory" / "sources.json"    # which batches count as accepted (scorer verdicts)
 ACCEPTED = config.ROOT / "memory" / "accepted.jsonl"  # runs a person accepted by hand, one log path per line
-BUILT = config.LAKE / "memory.json"                  # built by `python -m agent learn`, local
+BUILT = config.LAKE / os.environ.get("AGENT_MEMORY", "memory.json")  # built by `python -m agent learn`, local
 EXAMPLES = 3                                          # accepted queries sent with one question, at most
 BUDGET = 3600                                         # characters of accepted queries sent with one question
 FLOOR = 0.12                                          # below this likeness an accepted query is not sent
-HEAD = ("Accepted queries. Each one answered an earlier question on these tables and its answer was accepted. "
-        "Use them for how the tables join, which column carries what, and how this engine writes dates and "
+HEAD = ("Accepted queries. Every one of these answered an earlier question on this data, and the answer was "
+        "accepted. Use them for how to join, which column carries what, and how this engine writes dates and "
         "ratios. The question in front of you is a different one: take its filters, its groups and its output "
         "columns from its own words, not from an example. A ? stands for a value that was removed; never "
         "write a ? yourself.")
@@ -90,11 +91,17 @@ def from_log(path, question_id: str, tables, stored_values):
             "sql": sql, "skeleton": skeleton(sql), "fingerprint": final.get("fingerprint")}
 
 
-def learn(tables: dict, stored_values: set = None) -> dict:
-    """Read the accepted runs and write lake/memory.json. One entry per question: the first accepted run."""
+def learn(tables: dict, stored_values: set = None, batches: list = None) -> dict:
+    """Read the accepted runs and write lake/memory.json. One entry per question: the first accepted run.
+    `batches` replaces the list in memory/sources.json (used by the experiments, with AGENT_MEMORY=<file>)."""
     if stored_values is None:
         stored_values = privacy.lake_text_values(set(tables) | {c["name"] for t in tables.values() for c in t["columns"]})
     sources = json.loads(SOURCES.read_text(encoding="utf-8")) if SOURCES.exists() else {"accepted_batches": []}
+    if batches:
+        sources = {"accepted_batches": batches}
+    if privacy.whole_word_hits(HEAD, stored_values):  # my first wording held three: "tables", "Each", "All"
+        raise ValueError(f"memory not built: the fixed text sent with it contains stored values: "
+                         f"{privacy.whole_word_hits(HEAD, stored_values)}. Reword HEAD in agent/memory.py.")
     accepted, runs_read = {}, 0
     for batch in sources["accepted_batches"]:
         results = config.RUNS / batch / "results.jsonl"

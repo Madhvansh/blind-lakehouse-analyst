@@ -33,7 +33,8 @@ def cmd_learn(args):
     """Build the memory from the accepted runs in runs/ (see agent/memory.py)."""
     from . import memory
     from .lake import Catalog
-    print(memory.summary(memory.learn(Catalog().tables)))
+    batches = [b for b in (getattr(args, "batches", "") or "").split(",") if b]
+    print(memory.summary(memory.learn(Catalog().tables, batches=batches or None)))
 
 
 def cmd_accept(args):
@@ -132,7 +133,9 @@ def main():
     ask.add_argument("question")
     ask.add_argument("--memory", default="on", choices=["on", "off"], help="off = do not use accepted queries")
     ask.set_defaults(run=cmd_ask)
-    sub.add_parser("learn", help="rebuild the memory from the accepted runs").set_defaults(run=cmd_learn)
+    learn = sub.add_parser("learn", help="rebuild the memory from the accepted runs")
+    learn.add_argument("--batches", default="", help="comma-separated batches instead of memory/sources.json")
+    learn.set_defaults(run=cmd_learn)
     accept = sub.add_parser("accept", help="mark the answer of a run as right; its query joins the memory")
     accept.add_argument("log")
     accept.set_defaults(run=cmd_accept)

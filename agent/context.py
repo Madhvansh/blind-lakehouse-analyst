@@ -208,7 +208,10 @@ class Context:
 
     def notes_for(self, tables: list) -> list:
         """The reviewed notes that apply to this set of tables, plus what profiling says about their joins."""
-        chosen, out = set(tables), [LEGEND.format(**self.data.get("suffixes", {"key": "_sk", "id": "_id"}))]
+        legend = LEGEND.format(**self.data.get("suffixes", {"key": "_sk", "id": "_id"}))
+        if getattr(self, "profiled_only", False):  # nothing a person wrote: only how to read the arrows
+            legend = legend.split(" Columns ending in")[0]
+        chosen, out = set(tables), [legend]
         for link in self.row_links:
             if link["table"] in chosen and link["parent"] in chosen:
                 pairs = " and ".join(f"{c} = {p}" for c, p in zip(link["column"], link["key"]))
@@ -241,13 +244,20 @@ class Context:
         return set(re.findall(r"\d[\d,]*", text))
 
 
-def attach(catalog, on: bool = True):
-    """Give a Catalog its context layer (catalog.layer), or None to run the catalog-only agent."""
+def attach(catalog, on: bool = True, sentences: bool = True):
+    """Give a Catalog its context layer (catalog.layer), or None to run the catalog-only agent.
+    sentences=False keeps only what profiling found on its own (row keys, where columns point, tables that
+    keep earlier records, empty shares) and drops everything a person wrote: the reviewed sentences, the
+    notes and the code book. It is the experiment that asks how much of the layer needs an author."""
     from .literals import CodeBook
     catalog.layer = None
     if on and BUILT.exists():
         catalog.layer = Context(tables=catalog.tables)
-        catalog.layer.book = CodeBook(catalog.layer.data.get("coded", {}))
+        if sentences:
+            catalog.layer.book = CodeBook(catalog.layer.data.get("coded", {}))
+        else:
+            catalog.layer.data = {**catalog.layer.data, "tables": {}, "columns": {}, "notes": [], "coded": {}}
+            catalog.layer.profiled_only = True
     return catalog
 
 

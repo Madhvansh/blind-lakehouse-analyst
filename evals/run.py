@@ -43,8 +43,9 @@ def main():
     parser.add_argument("--model", default=None)
     parser.add_argument("--mode", default="steps", choices=["steps", "loop"])
     parser.add_argument("--workers", type=int, default=4)
-    parser.add_argument("--context", default="on", choices=["on", "off"],
-                        help="off = the catalog-only agent: names, types and counts, no context layer")
+    parser.add_argument("--context", default="on", choices=["on", "off", "profile"],
+                        help="off = the catalog-only agent: names, types and counts, no context layer; "
+                             "profile = only what profiling found on its own, nothing a person wrote")
     parser.add_argument("--memory", default="on", choices=["on", "off", "repeat"],
                         help="on = accepted queries of OTHER questions may be used (a question never sees its own); "
                              "off = no memory; repeat = a question may reuse its own accepted query")
@@ -64,7 +65,7 @@ def main():
         from .experiments import ValuesShown
         catalog = ValuesShown()
     from agent.context import attach
-    attach(catalog, on=args.context == "on" and not args.show_values)
+    attach(catalog, on=args.context != "off" and not args.show_values, sentences=args.context == "on")
     from agent import memory
     memory.attach(catalog, on=args.memory != "off" and not args.show_values)
 
