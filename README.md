@@ -34,8 +34,8 @@ python -m agent demo
 ```
 
 `setup` builds the data (24 tables, 1.2 million rows), then the context layer (it profiles the data, runs
-the check of every reviewed sentence and prints what it found), then the memory of accepted queries from the
-logs in `runs/`. It downloads DuckDB's TPC-DS generator extension the first time. `demo` needs no API key.
+the check of every reviewed sentence and prints what it found), then a memory of accepted queries from the
+logs in `runs/` (an experiment that is off by default, see Results). It downloads DuckDB's TPC-DS generator extension the first time. `demo` needs no API key.
 It replays a recorded run, with the model's replies taken from the recording and the SQL and checks run for
 real, prints the whole log, and checks that the logged query still gives the logged result. The recorded
 question is the one the first Phase 2 bug was about: sale lines at stores in California, where there is no
@@ -47,14 +47,13 @@ To ask your own question, put a free Groq key in `.env` (copy `.env.example`), t
 python -m agent ask "In November 1999, which brands of items managed by manager number 28 sold most in our stores?"
 ```
 
-If the answer is right, `python -m agent accept <log>` keeps its query. Ask the same question again and the
-accepted query runs on today's data with no model call.
+The log of that run shows the round 3 check at work: the model first says no table can answer, is shown every
+column name, and then finds `item.i_manager_id`.
 
 ## What happens in a run
 
 | Step | Who | What |
 |---|---|---|
-| 0 same question? | code | If this question was answered before and the answer was accepted, that query runs again. No model call |
 | 1 pick tables | model | Reads the question and the 24 tables, each with one sentence on what a row of it is. Picks tables, or says the data cannot answer. That refusal stands only after the model has been shown every column name (third round, below) |
 | 2 look up | code | Fetches those tables' columns from the context layer: type, share of empty values, where each column points, what it means, and the notes that apply to this set of tables |
 | 3 plan + SQL | model | States a plan and writes one SELECT. If it names a table it was not given, that table is looked up and it is asked once more |
@@ -74,7 +73,7 @@ version. The model is gpt-oss-120b hosted by Groq; the default is the free tier,
 used a paid route to the same hosted model (OpenRouter pinned to Groq), because free keys allow about three
 batches a day.
 
-| Questions | Phase 1 | Phase 2, round 1 | Round 2 | Round 3, first version of its fix | Round 2 with the context layer off |
+| Questions | Phase 1 | Phase 2, round 1 | Round 2 | Round 3, first fix (not the code here) | Round 2 with the context layer off |
 |---|---|---|---|---|---|
 | The first 36 | 82 of 108 | 93 | 94 | 97 | not run |
 | 40 more, used to develop rounds 2 and 3 | 71 of 120 | 80 | 101 | 107 | 84 |
@@ -83,11 +82,17 @@ batches a day.
 
 How to read the table, and what it does not show:
 
-- Round 3's numbers belong to the first version of its fix (commit `df4aa04`). Its own logs showed a cost,
-  the wording was changed, and that last version was checked on the 19 questions the change can touch, not
-  on all four sets: my paid budget had ended. See "Third round" below.
-- Run again on 3 Dec with no change, the round 2 code scored 100, 74 and 63 on the last three sets
-  (`RESULTS.md` section 35). So a difference of two or three runs between versions is noise.
+- Round 3's column is the first version of its fix (commit `df4aa04`, tag `round3-first-fix`). It is NOT the
+  code in this repository. The first fix went in together with a hint in the table prompt and two rules for
+  the writer, and the three were not measured apart. Its own logs showed a cost, the hint was removed and
+  the check reworded, and that final code has been run on 19 of the 130 questions only (25 with a later
+  batch of 6): my paid budget had ended. See "Third round" below.
+- On the two sets round 3 was not developed on, its gain is inside the noise: 76 against 74 and 62 against
+  63 for the round 2 code run the same day (`RESULTS.md` section 35). What it changed is the kind of miss:
+  needless refusals went from 13 to 0, two of them into wrong answers. Its price: input tokens per
+  question rose by 11 to 38% and model calls per question from about 1.9 to 2.1.
+- Run again on 3 Dec with no change, the round 2 code scored 100, 74 and 63 on the last three sets. So a
+  difference of two or three runs between versions is noise.
 - "Context layer off" is the round 2 code with `--context off`. It has both round 2 bug fixes, the one
   extra lookup and two rules in the writer's prompt, so its difference to round 2 is the context layer alone.
 - The first set stopped separating versions after round 1: of that round's 15 misses on it, 6 were right
@@ -116,7 +121,7 @@ columns and keeps the rows, the questions and the reference answers. Round 2 cod
 **How much of the context layer needs an author?** e6data's job description for this role asks for services
 that "collect, profile, describe and index customer data sources without human prompting". My layer is two
 things: structure that profiling finds on its own, and about 80 sentences and rules that I wrote. `--context profile` removes every sentence, every
-note and the code book (`RESULTS.md` section 38):
+note and the code book, and keeps two row keys a person corrected (`RESULTS.md` section 38):
 
 | | Catalog only | Profiling only, nothing a person wrote | The full layer (round 2, run on 3 Dec) |
 |---|---|---|---|
@@ -124,21 +129,24 @@ note and the code book (`RESULTS.md` section 38):
 | 30 held back | 63 of 90 | 67 | 74 |
 | 24 by a second writer | 55 of 72 | 60 | 63 |
 
-About half of the gain needs no author. In round 3 the profiler also learned to find arithmetic between
-number columns (`profile.find_arithmetic`): one column equals another, or the product or the sum of two
-others, on every row where the columns are filled. It finds 26 such facts in 7 tables in about half a
-minute, among them 10 of the 11 arithmetic sentences I had written by hand, and that one column name means
-two things: in store sales the discount column equals the coupon, in catalog and web sales it is list
-price minus charged price (section 41). It is built and checked on the data, not yet measured on the
-questions, so it is off by default: `python -m evals.run --arithmetic on`.
+Of the 35 runs the full layer gains on these three sets, 15 come without an author. In round 3 the profiler
+also learned to find arithmetic between number columns (`profile.find_arithmetic`): one column equals
+another, or the product or the sum of two others, on every row where the columns are filled. It finds 33
+such facts in 7 tables, among them all 11 arithmetic sentences I had written by hand, each looked up as a
+formula on every table it is about (section 41), and that one column name means two things: in store sales
+the discount column equals the coupon, in catalog and web sales it is list price minus charged price. Its
+first version found 26 and missed five true sums; a review of the finished work found why (below). It is
+built and checked on the data, not yet measured on the questions, so it is off by default:
+`python -m evals.run --arithmetic on`.
 
-**The same question twice.** In every measured batch a question's query was written from scratch, three
-times per version. `python -m agent learn` (part of `setup`) reads the logs and keeps one query per question
-whose answer the scorer accepted: 59 from 228 runs. Asked again, such a question runs its accepted query on
-today's data with no model call. The 40 asked again: 33 answered that way, all 33 right, in a median of 90
-milliseconds; the whole pass made 14 model calls where a normal pass makes about 77, and spent 38 thousand
-tokens where a normal pass spends about 190 thousand (section 42). `python -m agent accept <log>` adds a run
-of your own. When the agent is measured, a question never gets its own accepted query.
+**The same question twice (built, tested, off by default).** `python -m agent learn` (part of `setup`) reads
+the logs and keeps one query per question whose answer the scorer accepted: 59 from 228 runs. With
+`--memory on`, such a question asked again, character for character, runs its accepted query on today's
+data with no model call. The 40 asked again: 33 answered that way in a median of 90 milliseconds; the whole
+pass made 14 model calls where a normal pass makes about 77 (section 42). Those 33 are right by
+construction: they are the queries the scorer had accepted. It is off because the brief asks for one
+feature the logs argue for, and no log argued for this one: questions repeat in my batches only because I
+ran each three times. `python -m agent accept <log>` adds a run of your own.
 
 Measured and not shipped:
 
@@ -158,8 +166,9 @@ I went through Phase 2 three times. Each round starts from the logs of the versi
 
 ### Third round (the round 2 agent's own logs)
 
-**The bug: my context layer made the agent refuse questions it could answer.** For this round I counted
-refusals instead of totals. The round 2 agent refused 13 runs it could have answered, and all 13 refusals
+**The bug: my context layer made the agent refuse questions it could answer.** For this round the round 2
+logs were read again with fresh eyes, counting refusals instead of totals. The round 2 agent refused 13 runs
+it could have answered, and all 13 refusals
 were made at step 1, which picks tables and has seen no column. No version before the context layer ever
 refused needlessly there: 0 of 15 (`RESULTS.md` section 33). Question q07 asks for the brands of items
 whose manager is number 28. Before the layer the model wrote `i.i_manager_id = 28` and was right in 3 of 3
@@ -170,17 +179,19 @@ read as a complete one. The gains of the layer were larger than this cost, so no
 
 The fix: a refusal at step 1 stands only after the model has been shown every column name
 (`Catalog.column_index`, the check `refusal_made_with_every_column_in_view` in `agent/workflow.py`). Three
-runs on all four sets: needless refusals 13 to 0, and the totals of the table above.
+runs on all four sets, together with the hint and the two rules named above: needless refusals 13 to 0 (two
+of them became wrong answers), and the totals of the table above.
 
-**Then I read the logs of the fix, and it had a price.** 6 runs now answered a question the lakehouse
+**The logs of the fix showed its price.** 6 runs now answered a question the lakehouse
 cannot answer. "How many people visited our website" was refused, correctly; shown the column names, the
 model counted rows of the page table as visits and answered 0 (`trail set1_r3_r1 q31`). "How many days until
 an order reached the customer's door" was answered with the ship date (`trail set2_r3_r1 s39`). The first
 came from my check, which said "if some column could hold what the question asks for"; the second from a
 hint I had added to the table prompt. In round 2 I had written the lesson down in a code comment: a check
-that pushes the model can turn right into wrong. I repeated it. The hint is removed, and the check now asks
-for the very thing that was said to be missing. On the 19 questions this change can touch (14 that must be
-refused, 5 that used to be refused needlessly), three passes on the free tier: 54 of 57. All 42 runs of the 14 unanswerable questions are refused; four of the five others are right in 12 of 12 runs, and the fifth is now answered, wrongly, for another reason (a join that drops sales with no store). After one more word was changed (see Privacy), one more pass: 18 of 19, with all 14 unanswerable questions refused (sections 37 and 37a).
+that pushes the model can turn right into wrong. It was repeated. The hint is removed, and the check now asks
+for the very thing that was said to be missing. That code was run on 19 questions where the check is most
+likely to act (14 that must be refused, 5 that used to be refused needlessly), three passes on the free tier: 54 of 57. All 42 runs of the 14 unanswerable questions are refused; four of the five others are right in 12 of 12 runs, and the fifth is now answered, wrongly, for another reason (a join that drops sales with no store). After one more word was changed (see Privacy), one more pass: 18 of 19, with all 14 unanswerable questions refused (sections 37 and 37a).
+On the other 111 questions the final code has not been run.
 
 Fixes I rejected. Adding "manager" to the item sentence: the next unmentioned column fails the same way.
 Showing every column name on every question: about 1,300 more tokens each time; the check spends them only
@@ -189,7 +200,8 @@ writer is the step that invents stand-ins.
 
 Two rules for the writer also came from counted misses on the 40: this engine drops the fraction when it
 divides two whole numbers (a return rate of 0 where 5.05 was right, s21), and a conditional count needs
-ELSE 0 (s06, s11). On the 40 the questions whose three runs disagree fell from 8 to 2.
+ELSE 0 (s06, s11). On the 40, where these rules came from, the questions whose three runs disagree fell from
+8 to 2 (section 40).
 
 ### Second round (the 40 new questions)
 
@@ -235,7 +247,9 @@ checkout, I measured in two checkouts at once, each stayed under the cap, and to
 over it. The ledger now lives in one folder per machine (`spend_dir` in `agent/llm.py`), with a test. And
 the token budget let any request in that fitted: the log of one free-tier run (`runs/set2_check_r1`, s12)
 shows a request of 4,989 tokens waiting 3.5 minutes while the other worker's smaller requests took each
-refill. Requests are now let in in the order they arrived; the test for it fails on the old code.
+refill. Requests are now let in in the order they arrived; the test for it fails on the old code, and in a
+live batch of six questions on one key 9 requests waited their turn (section 45; not a controlled
+comparison). A request refused by the provider still goes to the back of the line.
 
 ### First round (the first 36 questions)
 
@@ -252,7 +266,8 @@ Each change is a git tag with its batches in `runs/`: `phase1`, `fix-rate-limit`
 Every run records the commit it ran on in its first line; `RESULTS.md` sections 30 and 44 list it for every
 batch of rounds 2 and 3. The 318 measured runs of round 2 replayed to the same query and result on the
 round 2 code (tag `shipped`); the writer's prompt has two more rules since, so that replay is made at that
-tag. The runs of the final wording replay on the final code (section 31).
+tag. The runs of the final wording replay on the final code (section 31). The demo recording was made at
+commit `66f85e7`; nothing that is sent to the model has changed since.
 
 Before the first publication the history was rewritten once to mask the provider's account ids in old log
 lines, so five commit ids of the first round changed:
@@ -283,31 +298,38 @@ run for the wrong reason (the stamp counted the run's own log file; fixed in `fi
   holds the data. They are committed here because the data is a public synthetic benchmark and a reviewer
   should be able to read them.
 - Never sent: rows, results, stored values, the raw text of run-time errors.
-- The memory of accepted queries holds what the model wrote and what a user typed. In the shipped agent it
-  is used only to run a query again, and nothing of it is sent. In the examples experiment every quoted
-  value became `'?'`, every long number `?`, and every stored value in a question `<value>` before a query
-  was sent again.
-- Two checks. `python -m analysis.egress` reads every saved request. It finds nothing in the requests of
-  rounds 1 and 2 and does find the leaks in the batch that sends values on purpose (`RESULTS.md`, sections
-  13, 14 and 25). In round 3 it found a word of mine: the instruction of the new refusal check said "reply
-  with the tables to look up", and "tables" is a stored value in this data. It was in 84 requests before I
-  ran the scan (section 43). My word and not a cell, and the scan cannot know that, which is the point of
-  the scan. The instruction is reworded, the last pass is clean, and a test now reads every text the code
-  can send. The second check: setup refuses a context layer in which a sentence contains a stored value;
-  it refused five of mine, and later the header I wrote for the examples experiment ("Each", "All").
+- The memory of accepted queries is off in the shipped agent. In the examples experiment every quoted value
+  became `'?'`, every long number `?`, and every stored value in a question `<value>` before a query was
+  sent again; the scan still found years inside names the model had made up (`total_2001`), and they are
+  masked now.
+- Two checks. `python -m analysis.egress` reads every saved request and searches the text my code builds at
+  run time (catalog text, context text, complaints, memory text) for stored values. It finds nothing in
+  the requests of rounds 1 and 2 and does find the leaks in the batch that sends values on purpose
+  (`RESULTS.md`, sections 13, 14 and 25). It matches words, not meaning. In round 3 it flagged the
+  instruction of the new refusal check in 84 requests: it said "reply with the tables to look up", and
+  "tables" is a stored value in this data (section 43). The word is mine and not a cell. The prompt files
+  in `agent/prompts` contain it too (and "business", "First", "Read", which are stored values as well):
+  they are fixed text of this repository and the scan leaves them out. I reworded the instruction so that
+  the count stays at zero for everything outside the prompt files, and a test now reads the fixed texts
+  that `agent/workflow.py`, the guard and the memory can send. The second check: setup refuses a context
+  layer in which a sentence contains a stored value; it refused five of mine. The header I wrote for the
+  examples experiment held two more ("tables", "Each") and was sent in that experiment's first batches
+  before a test caught it (section 43b); the memory build refuses such a header now.
 - Limits: the question itself goes to the model. The scan matches exact values of 3 characters or more, so
   one- and two-letter codes are below it; those live in the code book, which is read only inside the guard.
 
 ## Tests
 
-`python -m pytest` runs 55 tests. The scorer is checked by changing every reference answer by one cent, a
+`python -m pytest` runs 57 tests. The scorer is checked by changing every reference answer by one cent, a
 row, a column and the order. The token budget by eight threads asking at once and by a small request that arrives after a large one,
 the spend ledger by four processes writing at once. The guard and the privacy boundary against the real data, with planted leaks.
 The context layer by planting a false sentence, which setup must drop, and a sentence with a stored value,
 which setup must refuse. The memory by an empty recording that makes any model call fail the run (the same
 question again must be answered without one), by hiding a question's own accepted query when it is
-measured, and by planting a query with a stored value, which the build must leave out. Every fixed text the
-code can send is read for stored values.
+measured, by planting a query with a stored value, which the build must leave out, and by two questions that
+differ by one sign, which must not count as the same. The arithmetic search by a made-up table with two true
+facts and two look-alikes. The fixed texts that the workflow, the guard and the memory can send are read for
+stored values (the prompt files are not: see Privacy).
 
 ## Repository map
 
@@ -333,8 +355,10 @@ runs/                the logs of every batch quoted above
 
 ## What is not built
 
-- The final wording of the round 3 check is measured on 19 questions, not on all four sets.
-- The arithmetic that profiling finds is not measured on the questions and is off by default.
+- The code in this repository has been run on 25 of the 130 questions. The three-run numbers of round 3
+  belong to its first fix.
+- The arithmetic that profiling finds is not measured on the questions and is off by default. So is the
+  memory.
 - Two questions that end "by return date" or "by sale date" are answered per date in every run. A prompt
   rule did not change that, so the rule was removed and they are counted as misses.
 - A sentence of the context layer can mislead, and it can encode one reading of a phrase where another is
@@ -351,6 +375,15 @@ I used Claude Code for most of the code and for running the experiments. I did n
 its own work. Separate assistant sessions, which never saw the agent, wrote the questions and the reference
 SQL; other sessions reviewed the finished work as a skeptical grader; and for round 3 a fresh session was
 told to distrust the summary of round 2 and read the logs again.
+
+Round 3 itself, in the night before the deadline, was the assistant's work under my instructions: it read
+the logs, found the refusal bug, fixed it twice and ran about 1,750 runs in two hours. A second assistant
+session then reviewed that work as a grader and found eight faults. Among them: the headline column was not
+the code in the repository; the gain on unseen questions was inside the noise; the memory took two
+questions that differ by a sign for one; the profiler never tested five true sums; and the privacy
+paragraph claimed more than the test covered. Each is corrected or stated plainly above. My part in round
+3 was the direction, and checking the three log trails it rests on, line by line, before submitting:
+`python -m analysis.round2 trail set1_round2_r1 q07`, `... trail set1_r3_r1 q31` and `... trail set2_r3_r1 s39`.
 
 The calls that changed the result were mine:
 
@@ -371,5 +404,6 @@ finding; its guard turned a right query wrong and its error cleaner hid the engi
 "reviewed" sentences were false on the data; its first ledger fix failed its own test; it called a question
 set "sealed" that had been started once before; its context layer made the agent refuse questions it had
 answered before; its first fix for that made the agent answer questions it should refuse; it reported a
-vote gain that did not repeat the next day; its own fixed text contained stored values; and it overspent
-the budget I had set.
+vote gain that did not repeat the next day; its own fixed text contained stored values; its memory treated
+two different questions as the same; its profiler missed five true sums; it wrote up a check on 19
+questions as if it covered every question the change could touch; and it overspent the budget I had set.

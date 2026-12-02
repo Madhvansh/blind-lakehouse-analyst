@@ -51,6 +51,7 @@ NAMES = {  # batch family -> (question set, what the version is)
     "set2_gate": ("the 40", "round 3, check reworded: the 6 questions it can touch"),
     "writer2_gate": ("second writer 24", "round 3, check reworded: the 5 questions it can touch"),
     "set2_repeat": ("the 40", "round 3, the 40 asked again (memory may reuse)"),
+    "set1_line": ("first 36", "round 3, final code: 6 questions, 3 workers, one free key"),
     "set1_check": ("first 36", "round 3, final wording: the same 8 questions"),
     "set2_check": ("the 40", "round 3, final wording: the same 6 questions"),
     "writer2_check": ("second writer 24", "round 3, final wording: the same 5 questions"),
@@ -266,6 +267,30 @@ def arithmetic(_batches: list) -> None:
     print(f"sentences found as a formula in every table they are about: {whole} of {len(HAND_WRITTEN)}")
 
 
+def line(batches: list) -> None:
+    """The token budget in a free-tier batch: how long requests waited for room, and how many of them waited
+    behind a request that had asked earlier. Before round 3 no request ever waited behind another: whichever
+    fitted went first."""
+    for batch in batches:
+        waits = [e for _, events in _runs(batch) for e in events if e["kind"] == "budget_wait"]
+        code = {events[0]["code"] for _, events in _runs(batch)}
+        in_line = [e for e in waits if "in_line_behind" in e]
+        longest = max(waits, key=lambda e: e["wait_ms"], default=None)
+        print(f"{batch} (code {', '.join(sorted(code))}): {len(_runs(batch))} runs, {len(waits)} waits for room in the budget, "
+              f"{len(in_line)} of them in line behind an earlier request")
+        if longest:
+            print(f"  longest single wait: {longest['wait_ms'] / 1000:.0f} s for a request of {longest['need_tokens']} tokens "
+                  f"at step {longest['step']}")
+        by_run = collections.Counter()
+        for result, events in _runs(batch):
+            for e in events:
+                if e["kind"] == "budget_wait":
+                    by_run[result["id"]] += e["wait_ms"]
+        worst = by_run.most_common(1)
+        if worst:
+            print(f"  the run that waited longest in total: {worst[0][0]}, {worst[0][1] / 1000:.0f} s")
+
+
 def repeat(batches: list) -> None:
     """Batches run with --memory repeat: a question may reuse the query accepted for it in an earlier run."""
     for batch in batches:
@@ -285,5 +310,5 @@ def repeat(batches: list) -> None:
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     {"refusals": refusals, "fixed": fixed, "gate": gate, "versions": versions, "paired": paired, "votes": votes,
-     "mixed_votes": mixed_votes, "arithmetic": arithmetic, "repeat": repeat,
+     "mixed_votes": mixed_votes, "arithmetic": arithmetic, "repeat": repeat, "line": line,
      "found_by_scan": found_by_scan}[sys.argv[1]](sys.argv[2:])

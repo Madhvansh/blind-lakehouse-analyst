@@ -125,7 +125,7 @@ SECTIONS = [
      + ["ledger_fault_r1", "ledger_fault_r2", "ledger_fault_r3"]),
     ("31. Every run of the final code replayed with today's code (recorded model replies, real queries). The 318 "
      "runs of the second round were replayed the same way at tag `shipped`; the prompts have changed since",
-     "script", round2.replayed, _all(CHECK) + _all(FINAL3)),
+     "script", round2.replayed, _all(CHECK) + _all(FINAL3) + ["set1_line_r1"]),
     ("32. A third question set by a second writer (24 questions, a different assistant model, no sight of the "
      "agent or of the other sets): runs that reached the outcome", "script", round2.second_writer,
      sum(WRITER2.values(), [])),
@@ -180,12 +180,15 @@ SECTIONS = [
      ["set2_repeat_r1"]),
     ("43. Privacy scan of every request the agent sent in the third round, by version. The first two wordings of "
      "the new check held the word 'tables', which is a stored value in this data", "script", round3.found_by_scan,
-     _all(CTL) + _all(PROF) + _all(R3) + _all(GATE) + _all(CHECK) + _all(FINAL3) + ["set2_repeat_r1"]),
+     _all(CTL) + _all(PROF) + _all(R3) + _all(GATE) + _all(CHECK) + _all(FINAL3) + ["set2_repeat_r1", "set1_line_r1"]),
     ("43b. The same scan on the examples experiment (not shipped): words of my own header that are stored values, "
      "and years inside names the model had made up", "script", round3.found_by_scan, _all(MEM) + _all(PROFMEM)),
     ("44. The code version each batch of the third round recorded", "script", round2.codes,
      _all(CTL) + _all(MEM) + _all(PROF) + _all(PROFMEM) + _all(R3) + _all(GATE) + _all(CHECK) + _all(FINAL3)
-     + ["set2_repeat_r1"]),
+     + ["set2_repeat_r1", "set1_line_r1"]),
+    ("45. The token budget on one free key with two or three workers: before requests were let in in the order "
+     "they arrived (the one-pass check) and after (six questions, final code)", "script", round3.line,
+     ["set2_check_r1", "set1_line_r1"]),
 ]
 
 

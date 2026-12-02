@@ -387,7 +387,7 @@ set2_round2_r1: 0 runs ended 'no query passed the checks':
 ## 20. What setup built: the context layer
 
 ```
-context layer: 24 row keys, 107 relationships, 3 tables that keep earlier records, 26 arithmetic facts between number columns of 7 tables
+context layer: 24 row keys, 107 relationships, 3 tables that keep earlier records, 33 arithmetic facts between number columns of 7 tables
   graded against the kit's declared keys: row keys 22 of 24, relationships 102 of 102, 5 found that the kit does not declare
   reviewed sentences kept: 24 tables, 89 columns, 5 notes (29 carry a check)
   row keys profiling got wrong (corrected by a reviewed entry): catalog_returns, inventory
@@ -532,7 +532,7 @@ ledger_fault_r3        8f24c2c (30 runs)
 ## 31. Every run of the final code replayed with today's code (recorded model replies, real queries). The 318 runs of the second round were replayed the same way at tag `shipped`; the prompts have changed since
 
 ```
-19 runs of 3 batches replayed: {'same': 19}
+25 runs of 4 batches replayed: {'same': 25}
 ```
 
 ## 32. A third question set by a second writer (24 questions, a different assistant model, no sight of the agent or of the other sets): runs that reached the outcome
@@ -786,7 +786,7 @@ writer2_ctl_r3 + writer2_ctxoff_r3 + writer2_mem_r3  the first alone: 21 of 24  
 ## 41. What profiling found on its own: arithmetic between number columns, next to the sentences I had written by hand
 
 ```
-26 facts in 7 tables, each true on every row where its columns are filled:
+33 facts in 7 tables, each true on every row where its columns are filled:
   catalog_returns
     cr_return_amt_inc_tax = cr_return_amount + cr_return_tax   (13,915 rows)
   catalog_sales
@@ -795,8 +795,11 @@ writer2_ctl_r3 + writer2_ctxoff_r3 + writer2_mem_r3  the first alone: 21 of 24  
     cs_ext_wholesale_cost = cs_quantity * cs_wholesale_cost   (142,367 rows)
     cs_ext_list_price = cs_quantity * cs_list_price   (142,384 rows)
     cs_ext_list_price = cs_ext_discount_amt + cs_ext_sales_price   (142,363 rows)
+    cs_net_paid = cs_ext_wholesale_cost + cs_net_profit   (142,533 rows)
     cs_net_paid_inc_tax = cs_ext_tax + cs_net_paid   (142,377 rows)
     cs_net_paid_inc_ship = cs_ext_ship_cost + cs_net_paid   (142,525 rows)
+    cs_net_paid_inc_ship_tax = cs_ext_ship_cost + cs_net_paid_inc_tax   (142,531 rows)
+    cs_net_paid_inc_ship_tax = cs_ext_tax + cs_net_paid_inc_ship   (142,941 rows)
   date_dim
     d_week_seq = d_fy_week_seq   (73,049 rows)
     d_quarter_seq = d_fy_quarter_seq   (73,049 rows)
@@ -819,19 +822,24 @@ writer2_ctl_r3 + writer2_ctxoff_r3 + writer2_mem_r3  the first alone: 21 of 24  
     ws_ext_wholesale_cost = ws_quantity * ws_wholesale_cost   (71,598 rows)
     ws_ext_list_price = ws_quantity * ws_list_price   (71,599 rows)
     ws_ext_list_price = ws_ext_discount_amt + ws_ext_sales_price   (71,598 rows)
+    ws_net_paid = ws_ext_wholesale_cost + ws_net_profit   (71,603 rows)
     ws_net_paid_inc_tax = ws_ext_tax + ws_net_paid   (71,597 rows)
-reviewed sentences of the second round that state arithmetic: 11; of them restated by a fact above: 10
-    found      *_ext_sales_price: quantity x price charged per unit
-    found      *_ext_list_price: quantity x list price per unit
-    found      *_ext_wholesale_cost: quantity x our cost per unit
-    found      *_ext_discount_amt: list value minus charged value of the line
-    found      *_ext_discount_amt: same amount as the coupon on the line
-    found      *_net_paid: charged value minus coupon
-    found      *_net_paid_inc_tax: net paid plus tax
-    found      *_net_paid_inc_ship: net paid plus shipping
-    not found  *_net_paid_inc_ship_tax: net paid plus shipping plus tax
-    found      *_net_profit: net paid minus our cost of the units
-    found      *_return_amt_inc_tax: refunded value plus tax
+    ws_net_paid_inc_ship = ws_ext_ship_cost + ws_net_paid   (71,604 rows)
+    ws_net_paid_inc_ship_tax = ws_ext_ship_cost + ws_net_paid_inc_tax   (71,606 rows)
+    ws_net_paid_inc_ship_tax = ws_ext_tax + ws_net_paid_inc_ship   (71,613 rows)
+the arithmetic sentences of the second round, each looked up as a formula:
+    found in 3 of 3 tables   quantity x price charged per unit
+    found in 3 of 3 tables   quantity x list price per unit
+    found in 3 of 3 tables   quantity x our cost per unit
+    found in 2 of 2 tables   discount = list value minus charged value
+    found in 1 of 1 tables   discount = same amount as the coupon
+    found in 3 of 3 tables   net paid = charged value minus coupon
+    found in 3 of 3 tables   net paid plus tax
+    found in 2 of 2 tables   net paid plus shipping
+    found in 2 of 2 tables   net paid plus shipping plus tax
+    found in 1 of 1 tables   net profit = net paid minus our cost of the units
+    found in 3 of 3 tables   refunded value plus tax
+sentences found as a formula in every table they are about: 11 of 11
 ```
 
 ## 42. The same questions again: answered with the accepted query and no model call
@@ -871,6 +879,7 @@ the 40            round 3, final wording: the same 6 questions             13 re
 second writer 24  round 3, final wording: the same 5 questions             10 requests: clean
 the 40            round 3, the 40 asked again (memory may reuse)           14 requests: 3 findings
                                                                                  3 x lakehouse text value: 'tables'
+first 36          round 3, final code: 6 questions, 3 workers, one free key   12 requests: clean
 ```
 
 ## 43b. The same scan on the examples experiment (not shipped): words of my own header that are stored values, and years inside names the model had made up
@@ -969,4 +978,16 @@ set1_check_r1          66f85e7 (8 runs)
 set2_check_r1          66f85e7 (6 runs)
 writer2_check_r1       66f85e7 (5 runs)
 set2_repeat_r1         931602d (40 runs)
+set1_line_r1           7fc1712 (6 runs)
+```
+
+## 45. The token budget on one free key with two or three workers: before requests were let in in the order they arrived (the one-pass check) and after (six questions, final code)
+
+```
+set2_check_r1 (code 66f85e7): 6 runs, 19 waits for room in the budget, 0 of them in line behind an earlier request
+  longest single wait: 37 s for a request of 4989 tokens at step pick_tables
+  the run that waited longest in total: s12, 243 s
+set1_line_r1 (code 7fc1712): 6 runs, 19 waits for room in the budget, 9 of them in line behind an earlier request
+  longest single wait: 57 s for a request of 4903 tokens at step pick_tables
+  the run that waited longest in total: q36, 109 s
 ```
