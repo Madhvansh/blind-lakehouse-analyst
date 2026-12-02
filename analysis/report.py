@@ -11,7 +11,7 @@ import sys
 
 from agent import config, runlog
 
-from . import data_facts, egress, guessed_values, plans_before_lookup, round2, tables
+from . import data_facts, egress, guessed_values, plans_before_lookup, round2, round3, tables
 
 FREE_KEY = ["phase1", "phase1_4keys", "phase1_one_worker", "fix_rate_limit", "final"]
 PHASE1 = ["phase1", "phase1_4keys"]
@@ -33,6 +33,30 @@ S1_ROUND2 = _three("set1_round2")
 TWIN_OFF, TWIN_ON = _three("set2_twin_ctxoff"), _three("set2_twin_ctxon")
 SEALED_PHASE1, SEALED_ROUND1 = _three("sealed_phase1"), _three("sealed_final")
 SEALED_OFF, SEALED_ROUND2 = _three("sealed_ctxoff"), _three("sealed_round2")
+
+# ---- The third round of Phase 2 (3 Dec). Each name is three runs: <name>_r1, _r2, _r3.
+CTL = {q: _three(f"{q}_ctl") for q in ("set2", "sealed", "writer2")}          # the shipped code, run again on 3 Dec
+R3 = {q: _three(f"{q}_r3") for q in ("set1", "set2", "sealed", "writer2")}    # the first version of the fix
+PROF = {q: _three(f"{q}_prof") for q in ("set1", "set2", "sealed", "writer2")}
+MEM = {q: _three(f"{q}_mem") for q in ("set2", "sealed", "writer2")}
+PROFMEM = {q: _three(f"{q}_profmem") for q in ("set2", "sealed", "writer2")}
+GATE = {q: _three(f"{q}_gate") for q in ("set1", "set2", "writer2")}          # the reworded check, final code
+FINAL3 = {q: _three(f"{q}_final3") for q in ("set1", "set2", "sealed", "writer2")}  # the final code, if measured
+W2_OFF, W2_SHIPPED, W2_ROUND1 = _three("writer2_ctxoff"), _three("writer2_round2"), _three("writer2_final")
+
+
+def _all(groups: dict) -> list:
+    return sum(groups.values(), [])
+
+
+def _each_set(batches: list) -> None:
+    """round3.paired once per question set: the last version listed for a set against the earlier ones."""
+    by_set = {}
+    for batch in batches:
+        by_set.setdefault(round3.NAMES.get(batch.rsplit("_r", 1)[0], ("?",))[0], []).append(batch)
+    for group in by_set.values():
+        round3.paired(group)
+
 
 SECTIONS = [
     ("0. Facts about the data that shaped the design", "script", data_facts.main, ["phase1"]),
@@ -98,11 +122,64 @@ SECTIONS = [
     ("30. The code version each batch of the second round recorded", "script", round2.codes,
      S2_ROUND2 + S2_OFF + S1_ROUND2 + SEALED_ROUND2 + SEALED_OFF + TWIN_OFF + TWIN_ON
      + ["ledger_fault_r1", "ledger_fault_r2", "ledger_fault_r3"]),
-    ("31. Every measured run of the shipped agent replayed with today's code (recorded model replies, real queries)",
-     "script", round2.replayed, SEALED_ROUND2 + S2_ROUND2 + S1_ROUND2),
+    ("31. Every run of the final code replayed with today's code (recorded model replies, real queries). The 318 "
+     "runs of the second round were replayed the same way at tag `shipped`; the prompts have changed since",
+     "script", round2.replayed, _all(GATE) + _all(FINAL3)),
     ("32. A third question set by a second writer (24 questions, a different assistant model, no sight of the "
      "agent or of the other sets): runs that reached the outcome", "script", round2.second_writer,
      sum(WRITER2.values(), [])),
+    # ---- The third round of Phase 2 (3 Dec): what the shipped agent's own logs showed.
+    ("33. Third round. Needless refusals of every version, and the step at which each was made. Step 1 picks "
+     "tables and has seen no column", "script", round3.refusals,
+     GUARD + S1_ROUND2 + S2_ROUND1 + S2_OFF + S2_ROUND2 + CTL["set2"] + SEALED_ROUND1 + SEALED_OFF + SEALED_ROUND2
+     + CTL["sealed"] + W2_ROUND1 + W2_OFF + W2_SHIPPED + CTL["writer2"]),
+    ("34. The bug, one run line by line: a true sentence about a table was read as a complete one",
+     "script", lambda b: round2.trail([b[0], "q07"]), S1_ROUND2[:1]),
+    ("34b. The same question before the context layer existed", "script", lambda b: round2.trail([b[0], "q07"]), GUARD[:1]),
+    ("34c. After the fix: a run that refused at step 1, was shown every column name, and then answered",
+     "script", round3.fixed, R3["set1"] + R3["set2"]),
+    ("35. Every question set, three runs each: before the context layer, the shipped agent, the shipped code run "
+     "again on 3 Dec, and the first version of the fix", "script", round3.versions,
+     GUARD + S1_ROUND2 + R3["set1"] + S2_OFF + S2_ROUND2 + CTL["set2"] + R3["set2"] + SEALED_OFF + SEALED_ROUND2
+     + CTL["sealed"] + R3["sealed"] + W2_OFF + W2_SHIPPED + CTL["writer2"] + R3["writer2"]),
+    ("35b. Question by question: on how many questions the first version of the fix is right in more runs, in "
+     "fewer, in as many", "script", _each_set,
+     S1_ROUND2 + R3["set1"] + S2_ROUND2 + CTL["set2"] + R3["set2"] + SEALED_ROUND2 + CTL["sealed"] + R3["sealed"]
+     + W2_SHIPPED + CTL["writer2"] + R3["writer2"]),
+    ("36. What the new check did in every run that refused at step 1, and the refusals that were left",
+     "script", lambda b: (round3.gate(b), round3.refusals(b)), _all(R3)),
+    ("36b. The price of the first version: a question the lakehouse cannot answer, refused, then answered",
+     "script", lambda b: round2.trail([b[0], "q31"]), R3["set1"][:1]),
+    ("36c. The same price without the check: a hint I had added to the table prompt (three runs of one question)",
+     "script", lambda b: round2.trail([b[0], "s39"]), R3["set2"][:1]),
+    ("37. The check reworded and the hint removed (the final code): the 19 questions the change can touch, three "
+     "passes on the free tier", "script", lambda b: (round3.versions(b), round3.gate(b), round3.refusals(b)), _all(GATE)),
+    ("37b. The final code on every question set, three runs each (present only if it was measured)",
+     "script", lambda b: (round3.versions(b), round3.refusals(b)), _all(FINAL3)),
+    ("38. How much of the context layer needs an author: catalog only, profiling only (every sentence, note and "
+     "the code book removed), and the shipped layer", "script", round3.versions,
+     GUARD + PROF["set1"] + S1_ROUND2 + S2_OFF + PROF["set2"] + CTL["set2"] + SEALED_OFF + PROF["sealed"] + CTL["sealed"]
+     + W2_OFF + PROF["writer2"] + CTL["writer2"]),
+    ("39. Accepted queries from the agent's own logs sent as examples: measured, not shipped", "script",
+     round3.versions, CTL["set2"] + MEM["set2"] + PROF["set2"] + PROFMEM["set2"] + CTL["sealed"] + MEM["sealed"]
+     + PROF["sealed"] + PROFMEM["sealed"] + CTL["writer2"] + MEM["writer2"] + PROF["writer2"] + PROFMEM["writer2"]),
+    ("40. A vote over three answers to one question, compared by value: the batches of 2 Dec, the same code on "
+     "3 Dec, and the first version of the fix", "script", round3.votes,
+     S2_ROUND2 + CTL["set2"] + R3["set2"] + SEALED_ROUND2 + CTL["sealed"] + R3["sealed"] + W2_SHIPPED + CTL["writer2"]
+     + R3["writer2"]),
+    ("40b. The same vote over three differently informed answers (layer on, layer off, with examples)", "script",
+     round3.mixed_votes, [f"{q}_{v}_r{r}" for q in ("set2", "sealed", "writer2") for r in (1, 2, 3)
+                          for v in ("ctl", "ctxoff", "mem")]),
+    ("41. What profiling found on its own: arithmetic between number columns, next to the sentences I had "
+     "written by hand", "script", round3.arithmetic, R3["set2"][:1]),
+    ("42. The same questions again: answered with the accepted query and no model call", "script", round3.repeat,
+     ["set2_repeat_r1"]),
+    ("43. Privacy scan of every request of the third round", "scan", None,
+     _all(R3) + _all(GATE) + _all(FINAL3) + _all(CTL) + _all(PROF) + _all(PROFMEM) + ["set2_repeat_r1"]),
+    ("43b. The scan on the first examples experiment. It finds words of my own fixed text that are also stored "
+     "values; the text was reworded before any later run", "scan", None, _all(MEM)),
+    ("44. The code version each batch of the third round recorded", "script", round2.codes,
+     _all(CTL) + _all(MEM) + _all(PROF) + _all(PROFMEM) + _all(R3) + _all(GATE) + _all(FINAL3) + ["set2_repeat_r1"]),
 ]
 
 

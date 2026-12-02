@@ -221,13 +221,13 @@ def _steps(question: str, llm: LLM, sandbox, catalog, log: RunLog, leave_out: st
 
 # Third round of Phase 2. With the context layer, step 1 reads one sentence per table on what a row of it
 # is. The logs of the shipped agent showed what the model made of a sentence that does not mention something:
-# "no table contains a manager identifier" (set 1, q07; the item table has i_manager_id, and its sentence
-# names brand, class, category, colour, size and price). Every needless refusal of the shipped agent was made
-# at step 1 (13 of 13 on four question sets), and no version before the context layer ever refused there
-# (0 of 12): q07 went from right in 3 of 3 runs to refused in 3 of 3. A true sentence had been read as a
-# complete one. It is the first guard's mistake from the other side: that one took a value that is not in the
-# data for a spelling mistake; here a column that is not in the description was taken for a column that is
-# not in the data.
+# "No table in the list contains a manager identifier" (set 1, q07; the item table has i_manager_id, and its
+# sentence names brand, manufacturer, category, class, color, size, units and price). Every needless refusal
+# of the shipped agent was made at step 1 (13 of 13 on four question sets), and no version before the context
+# layer ever refused needlessly there (0 of 15): q07 went from right in 3 of 3 runs to refused in 3 of 3.
+# A true sentence had been read as a complete one. It is the first guard's mistake from the other side: that
+# one took a value that is not in the data for a spelling mistake; here a column that is not in the
+# description was taken for a column that is not in the data.
 REFUSAL = ("You said the lakehouse cannot answer this, and you had not been shown any column: the table list says "
            "in one sentence what a row of a table is, it does not list what the table holds. Every column name is "
            "now above. Check your reason against them. If a column records the very thing you said was missing, "

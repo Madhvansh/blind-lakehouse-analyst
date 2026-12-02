@@ -26,7 +26,20 @@ from dotenv import load_dotenv
 from . import config
 
 load_dotenv(os.environ.get("AGENT_ENV_FILE") or config.ROOT / ".env")  # keys live in .env, never in the repository
-SPEND_DIR = Path(os.environ.get("AGENT_SPEND_DIR") or config.ROOT / ".spend")  # paid calls: one file per process
+
+
+def spend_dir(root: Path = config.ROOT) -> Path:
+    """Where paid calls are counted: one folder for every checkout of this repository on this machine.
+
+    Until the third round the ledger lived inside the checkout (`<root>/.spend`). On 3 Dec I measured in two
+    checkouts at once. Each counted only its own spend, each stayed under the cap, and together they went
+    0.27 USD over it: what OpenRouter reported and what my ledgers summed to differed by one whole folder.
+    A cap has to be shared by everything that spends. `root` is not used any more; it is the argument
+    the old rule depended on, kept so the test can show the place does not move with the checkout."""
+    return Path(os.environ.get("AGENT_SPEND_DIR") or Path.home() / ".blind-lakehouse-analyst" / "spend")
+
+
+SPEND_DIR = spend_dir()  # paid calls: one file per process, one folder per machine
 _LEDGER = f"{os.getpid()}-{random.randrange(16 ** 8):08x}.log"                # this process's own file
 _spend_lock = threading.Lock()
 
@@ -76,7 +89,7 @@ def _add_spend(usd: float) -> None:
     My first fix, one shared file that every process appends to, failed its own test: four processes, 600
     appends, 555 lines arrived. What must not be shared is now not shared."""
     with _spend_lock:
-        SPEND_DIR.mkdir(exist_ok=True)
+        SPEND_DIR.mkdir(parents=True, exist_ok=True)
         with open(SPEND_DIR / _LEDGER, "a", encoding="utf-8") as ledger:
             ledger.write(f"{usd:.6f}\n")
         total = spent()

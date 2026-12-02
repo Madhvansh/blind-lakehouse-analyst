@@ -68,6 +68,15 @@ def test_a_damaged_ledger_line_is_skipped_not_fatal(tmp_path, monkeypatch):
     assert abs(llm.spent() - 1.0) < 1e-9  # the damaged line is skipped, the three good ones count
 
 
+def test_the_spending_cap_is_shared_by_every_checkout(tmp_path, monkeypatch):
+    """Two checkouts of this repository must count against one cap. With the ledger inside the checkout
+    (the rule until round 3) each saw only its own spend, and the cap was overspent by 0.27 USD."""
+    from agent import llm
+    monkeypatch.delenv("AGENT_SPEND_DIR", raising=False)
+    first, second = llm.spend_dir(tmp_path / "checkout_a"), llm.spend_dir(tmp_path / "checkout_b")
+    assert first == second and tmp_path not in first.parents
+
+
 def test_never_believes_more_than_the_provider_reports():
     budget = Budget(6000)
     budget.learn({"x-ratelimit-limit-tokens": "8000", "x-ratelimit-remaining-tokens": "500"})

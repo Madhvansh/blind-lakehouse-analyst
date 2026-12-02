@@ -22,7 +22,7 @@ NAMES = {  # batch family -> (question set, what the version is)
     "set1_round2": ("first 36", "round 2 shipped, 2 Dec"),
     "set1_ctl": ("first 36", "round 2 shipped, run again 3 Dec"),
     "set1_prof": ("first 36", "profiling only, nothing a person wrote"),
-    "set1_r3": ("first 36", "round 3"),
+    "set1_r3": ("first 36", "round 3, first version of the fix"),
     "set2_final": ("the 40", "round 1 final (no context layer)"),
     "set2_ctxoff": ("the 40", "catalog only (context layer off)"),
     "set2_prof": ("the 40", "profiling only, nothing a person wrote"),
@@ -30,7 +30,7 @@ NAMES = {  # batch family -> (question set, what the version is)
     "set2_round2": ("the 40", "round 2 shipped, 2 Dec"),
     "set2_ctl": ("the 40", "round 2 shipped, run again 3 Dec"),
     "set2_mem": ("the 40", "round 2 + accepted queries as examples"),
-    "set2_r3": ("the 40", "round 3"),
+    "set2_r3": ("the 40", "round 3, first version of the fix"),
     "sealed_final": ("held back 30", "round 1 final (no context layer)"),
     "sealed_ctxoff": ("held back 30", "catalog only (context layer off)"),
     "sealed_prof": ("held back 30", "profiling only, nothing a person wrote"),
@@ -38,7 +38,7 @@ NAMES = {  # batch family -> (question set, what the version is)
     "sealed_round2": ("held back 30", "round 2 shipped, 2 Dec"),
     "sealed_ctl": ("held back 30", "round 2 shipped, run again 3 Dec"),
     "sealed_mem": ("held back 30", "round 2 + accepted queries as examples"),
-    "sealed_r3": ("held back 30", "round 3"),
+    "sealed_r3": ("held back 30", "round 3, first version of the fix"),
     "writer2_final": ("second writer 24", "round 1 final (no context layer)"),
     "writer2_ctxoff": ("second writer 24", "catalog only (context layer off)"),
     "writer2_prof": ("second writer 24", "profiling only, nothing a person wrote"),
@@ -46,7 +46,10 @@ NAMES = {  # batch family -> (question set, what the version is)
     "writer2_round2": ("second writer 24", "round 2 shipped, 2 Dec"),
     "writer2_ctl": ("second writer 24", "round 2 shipped, run again 3 Dec"),
     "writer2_mem": ("second writer 24", "round 2 + accepted queries as examples"),
-    "writer2_r3": ("second writer 24", "round 3"),
+    "writer2_r3": ("second writer 24", "round 3, first version of the fix"),
+    "set1_gate": ("first 36", "round 3, check reworded: the 8 questions it can touch"),
+    "set2_gate": ("the 40", "round 3, check reworded: the 6 questions it can touch"),
+    "writer2_gate": ("second writer 24", "round 3, check reworded: the 5 questions it can touch"),
 }
 
 
@@ -177,6 +180,45 @@ def votes(batches: list) -> None:
               f"all agree on {agree} questions ({agree_right} right)   not all agree on {split} ({split_right} right by vote)")
 
 
+def mixed_votes(batches: list) -> None:
+    """The same vote over three DIFFERENTLY informed answers to one question: the shipped agent, the same
+    agent with the context layer off, and the agent that was also sent accepted queries. The batches come
+    in threes, in that order. Do three different views out-vote one view asked three times?"""
+    for start in range(0, len(batches), 3):
+        group = batches[start:start + 3]
+        answers = collections.defaultdict(list)
+        for batch in group:
+            for result, events in _runs(batch):
+                final = next(e for e in events if e["kind"] == "final")
+                answers[result["id"]].append((_value(final), result["verdict"] in GOOD))
+        voted = 0
+        for cands in answers.values():
+            counts = collections.Counter(v for v, _ in cands)
+            voted += next(c for c in cands if counts[c[0]] == max(counts.values()))[1]
+        first = sum(cands[0][1] for cands in answers.values())
+        print(f"{' + '.join(group):52s} the first alone: {first} of {len(answers)}   vote of the three: {voted} of {len(answers)}")
+
+
+def arithmetic(_batches: list) -> None:
+    """What profiling found between the number columns, next to the sentences I had written by hand."""
+    from agent.context import BUILT, NOTES
+    built = json.loads(BUILT.read_text(encoding="utf-8"))
+    facts = built.get("arithmetic", {})
+    print(f"{sum(len(v) for v in facts.values())} facts in {len(facts)} tables, each true on every row where its columns are filled:")
+    for table, found in facts.items():
+        print(f"  {table}")
+        for f in found:
+            print(f"    {f['left']} = " + f" {f['op']} ".join(f["right"]) + f"   ({f['rows']:,} rows)")
+    rules = [r for r in json.loads(NOTES.read_text(encoding="utf-8"))["column_rules"]
+             if any(w in r["says"] for w in (" x ", "minus", "plus", "same amount"))]
+    stated = {c.split("_", 1)[1] for found in facts.values() for f in found for c in [f["left"]] + f["right"]}
+    covered = [r for r in rules if r["ends_with"].lstrip("_") in stated]
+    print(f"reviewed sentences of the second round that state arithmetic: {len(rules)}; "
+          f"of them restated by a fact above: {len(covered)}")
+    for r in rules:
+        print(f"    {'found    ' if r in covered else 'not found'}  *{r['ends_with']}: {r['says']}")
+
+
 def repeat(batches: list) -> None:
     """Batches run with --memory repeat: a question may reuse the query accepted for it in an earlier run."""
     for batch in batches:
@@ -196,4 +238,4 @@ def repeat(batches: list) -> None:
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
     {"refusals": refusals, "fixed": fixed, "gate": gate, "versions": versions, "paired": paired, "votes": votes,
-     "repeat": repeat}[sys.argv[1]](sys.argv[2:])
+     "mixed_votes": mixed_votes, "arithmetic": arithmetic, "repeat": repeat}[sys.argv[1]](sys.argv[2:])
