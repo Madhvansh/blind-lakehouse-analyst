@@ -532,7 +532,7 @@ ledger_fault_r3        8f24c2c (30 runs)
 ## 31. Every run of the final code replayed with today's code (recorded model replies, real queries). The 318 runs of the second round were replayed the same way at tag `shipped`; the prompts have changed since
 
 ```
-25 runs of 4 batches replayed: {'same': 25}
+415 runs of 16 batches replayed: {'same': 415}
 ```
 
 ## 32. A third question set by a second writer (24 questions, a different assistant model, no sight of the agent or of the other sets): runs that reached the outcome
@@ -716,7 +716,16 @@ second writer 24  round 3, final wording: the same 5 questions    5             
 ## 37b. The final code on every question set, three runs each (present only if it was measured)
 
 ```
-(batch not present)
+questions         version                                                reached  per run       wrong  needless  failed  calls/q  tokens in/q  out/q
+first 36          round 3, final code                                    101/108  [34, 34, 33]      6         0       0     2.08         3732    774
+the 40            round 3, final code                                    110/120  [36, 37, 37]     10         0       0     2.10         4120   1229
+held back 30      round 3, final code                                     72/ 90  [24, 24, 24]     18         0       0     2.19         4158   1143
+second writer 24  round 3, final code                                     61/ 72  [21, 21, 19]     11         0       0     2.04         3564    784
+questions         version                                  runs  needless refusals  of them at step 1  right refusals
+first 36          round 3, final code                       108                  0                  0              17
+the 40            round 3, final code                       120                  0                  0              12
+held back 30      round 3, final code                        90                  0                  0               9
+second writer 24  round 3, final code                        72                  0                  0              12
 ```
 
 ## 38. How much of the context layer needs an author: catalog only, profiling only (every sentence, note and the code book removed), and the shipped layer
@@ -877,6 +886,10 @@ second writer 24  round 3, check reworded: the 5 questions it can touch    31 re
 first 36          round 3, final wording: the same 8 questions             18 requests: clean
 the 40            round 3, final wording: the same 6 questions             13 requests: clean
 second writer 24  round 3, final wording: the same 5 questions             10 requests: clean
+first 36          round 3, final code                                     225 requests: clean
+the 40            round 3, final code                                     252 requests: clean
+held back 30      round 3, final code                                     197 requests: clean
+second writer 24  round 3, final code                                     147 requests: clean
 the 40            round 3, the 40 asked again (memory may reuse)           14 requests: 3 findings
                                                                                  3 x lakehouse text value: 'tables'
 first 36          round 3, final code: 6 questions, 3 workers, one free key   12 requests: clean
@@ -977,6 +990,18 @@ writer2_gate_r3        d9d9682 (5 runs)
 set1_check_r1          66f85e7 (8 runs)
 set2_check_r1          66f85e7 (6 runs)
 writer2_check_r1       66f85e7 (5 runs)
+set1_final3_r1         0ff8423 (36 runs)
+set1_final3_r2         0ff8423 (36 runs)
+set1_final3_r3         0ff8423 (36 runs)
+set2_final3_r1         0ff8423 (40 runs)
+set2_final3_r2         0ff8423 (40 runs)
+set2_final3_r3         0ff8423 (40 runs)
+sealed_final3_r1       0ff8423 (30 runs)
+sealed_final3_r2       0ff8423 (30 runs)
+sealed_final3_r3       0ff8423 (30 runs)
+writer2_final3_r1      0ff8423 (24 runs)
+writer2_final3_r2      0ff8423 (24 runs)
+writer2_final3_r3      0ff8423 (24 runs)
 set2_repeat_r1         931602d (40 runs)
 set1_line_r1           7fc1712 (6 runs)
 ```
