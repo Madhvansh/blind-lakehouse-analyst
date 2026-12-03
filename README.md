@@ -112,10 +112,19 @@ refused at step 1, which has seen no column. The versions without the layer refu
 never at step 1. One case: `python -m analysis.round2 trail set1_round2_r1 q07` against
 `... trail final_r1 q07`. The one-sentence table descriptions are read as complete.
 
-The code in this repository was measured on all 130 questions, three runs each: every number above is its
-own. A fix for these refusals exists on branch `round3` and is not part of this submission: its first
-wording made 6 runs answer questions that have no answer, and the reworded check has so far been run on 21
-of the 130 questions.
+A fix was built and measured the same way, on all 130 questions, three runs each. It is not shipped.
+
+- **The fix.** A refusal at step 1 stands only after the model was shown every column name. Its first
+  wording made 6 runs answer questions that have no answer; its own logs showed that, and it was reworded.
+- **What it does.** All 13 needless refusals are gone, and 50 of the 51 runs of questions that have no
+  answer are still refused. It scores 101, 110, 72 and 61 on the four sets, against 94, 101, 72 and 63.
+- **Why it is not shipped.** The gain is on the first two sets, where the fix was developed. On the
+  held-back 30 and the second writer's 24 the refusals it removed became wrong answers: 21 wrong answers
+  on those two sets before, 29 with the fix. The outcome says "correct, or say it cannot", so a refusal is
+  the cheaper miss.
+
+The fix, its logs and its numbers (section 37b of that branch's `RESULTS.md`) are on branch `round3`.
+Every number in the results table above belongs to the code in this branch.
 
 ## Privacy
 
@@ -144,7 +153,7 @@ budget under eight threads; the guard and the privacy boundary against the real 
 
 ## What is not built
 
-- The fix for the needless refusals above.
+- A fix for the needless refusals that holds on questions it was not built from (above).
 - A sentence of the layer picks one reading of a phrase: one "fourth quarter" question is wrong in every
   run, with the layer on or off.
 - A person still has to review what profiling finds. It was not run on the e6data engine.
@@ -166,8 +175,9 @@ My part was the direction. The calls that changed the result:
 
 What the assistant got wrong, each caught by a measurement, a log line or a test: its first outcome sentence
 could not fail; its first privacy claim rested on its own log flag; it led with the rate-limit crash; its
-guard turned a right query wrong; two of its reviewed sentences were false on the data; and its context
-layer made the agent refuse questions it had answered before.
+guard turned a right query wrong; two of its reviewed sentences were false on the data; its context layer
+made the agent refuse questions it had answered before; and its fix for that turned refusals into wrong
+answers on questions it was not built from.
 
 The longer record is in [HISTORY.md](HISTORY.md): the first round, a second fault of the guard's kind,
 what was measured and not shipped, which commit each batch ran on, and the repository map.
