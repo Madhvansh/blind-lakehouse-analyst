@@ -112,9 +112,10 @@ refused at step 1, which has seen no column. The versions without the layer refu
 never at step 1. One case: `python -m analysis.round2 trail set1_round2_r1 q07` against
 `... trail final_r1 q07`. The one-sentence table descriptions are read as complete.
 
-A fix is on branch `round3` and is not submitted: its first wording made 6 runs answer questions that have
-no answer, and the reworded check has been run on 21 of the 130 questions only. The code here is the code
-measured on all four sets.
+The code in this repository was measured on all 130 questions, three runs each: every number above is its
+own. A fix for these refusals exists on branch `round3` and is not part of this submission: its first
+wording made 6 runs answer questions that have no answer, and the reworded check has so far been run on 21
+of the 130 questions.
 
 ## Privacy
 
