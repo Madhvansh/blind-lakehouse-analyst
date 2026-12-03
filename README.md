@@ -100,7 +100,7 @@ is matched to its sale by order number alone, rows multiply, and 26.4M comes out
 - `agent/profile.py` finds row keys, relationships and history tables from the data: 102 of 102 of the
   benchmark kit's declared relationships, and 22 of 24 row keys.
 - `context/notes.json` holds the reviewed sentences. 29 carry a query that `setup` runs; a sentence that is
-  false on the data is left out, and two were.
+  false on the data is left out. While the layer was written, that check caught two (HISTORY.md).
 
 The effect is the last two columns of the results table, for 9% more input tokens on the 40.
 
@@ -115,7 +115,8 @@ never at step 1. One case: `python -m analysis.round2 trail set1_round2_r1 q07` 
 A fix was built and measured the same way, on all 130 questions, three runs each. It is not shipped.
 
 - **The fix.** A refusal at step 1 stands only after the model was shown every column name. Its first
-  wording made 6 runs answer questions that have no answer; its own logs showed that, and it was reworded.
+  version made 6 runs answer questions that have no answer: 3 through the wording of the check, 3 through
+  a hint added to the table prompt. Its own logs showed that; the check was reworded and the hint removed.
 - **What it does.** All 13 needless refusals are gone, and 50 of the 51 runs of questions that have no
   answer are still refused. It scores 101, 110, 72 and 61 on the four sets, against 94, 101, 72 and 63.
 - **Why it is not shipped.** The gain is on the first two sets, where the fix was developed. On the
@@ -175,7 +176,8 @@ My part was the direction. The calls that changed the result:
 
 What the assistant got wrong, each caught by a measurement, a log line or a test: its first outcome sentence
 could not fail; its first privacy claim rested on its own log flag; it led with the rate-limit crash; its
-guard turned a right query wrong; two of its reviewed sentences were false on the data; its context layer
+guard turned a right query wrong; two of its reviewed sentences were false on the data; it called a question set "sealed" that had been
+started once before; its context layer
 made the agent refuse questions it had answered before; and its fix for that turned refusals into wrong
 answers on questions it was not built from.
 
