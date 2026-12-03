@@ -118,7 +118,7 @@ columns and keeps the rows, the questions and the reference answers. Round 2 cod
 | Catalog only | 84 of 120 | 64 of 120 |
 | With the context layer | 101 of 120 | 98 of 120 |
 
-**How much of the context layer needs an author?** e6data's job description for this role asks for services
+**How much of the context layer needs an author?** e6data's public AI Engineer job posting (the full-time role, not the intern notice) asks for services
 that "collect, profile, describe and index customer data sources without human prompting". My layer is two
 things: structure that profiling finds on its own, and about 80 sentences and rules that I wrote. `--context profile` removes every sentence, every
 note and the code book, and keeps two row keys a person corrected (`RESULTS.md` section 38):
@@ -395,7 +395,7 @@ The calls that changed the result were mine:
 | Meaning may reach the model. Data may not | The context layer, with a build that refuses a stored value |
 | Do not drop an idea because it is hard to defend. Measure it | The loop, the vote, the examples, the profiling-only agent: each has a number above |
 | Round 3: stop trusting the earlier summary; red-team the shipped agent with fresh eyes | The refusal bug, which the shipped feature had caused and its own gains had hidden |
-| Round 3: read e6data's job description again and build from what it asks for | Its first line asks for a context layer made "without human prompting": the profiling-only measurement, and the arithmetic the profiler now finds |
+| Round 3: read e6data's AI Engineer job posting again and build from what it asks for | Its first line asks for a context layer made "without human prompting": the profiling-only measurement, and the arithmetic the profiler now finds |
 | Write down everything that did not work | The table "Measured and not shipped" |
 
 What the assistant got wrong, each caught by a measurement, a log line or a test: its first outcome sentence
