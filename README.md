@@ -30,10 +30,9 @@ python -m agent setup
 python -m agent demo
 ```
 
-`setup` builds the data (24 tables, 1.2 million rows) and the context layer. `demo` needs no API key: it
-replays a recorded run with the model's replies taken from the recording, runs the SQL and the checks for
-real, and prints the whole log. For your own question, put a free Groq key in `.env` and run
-`python -m agent ask "..."`.
+`setup` builds the data and the context layer. `demo` needs no API key: it replays a recorded run with the
+model's replies taken from the recording, runs the SQL and the checks for real, and prints the whole log.
+For your own question, put a free Groq key in `.env` and run `python -m agent ask "..."`.
 
 ## What happens in a run
 
@@ -47,8 +46,8 @@ real, and prints the whole log. For your own question, put a free Groq key in `.
 | 6 answer | code | Formats the result and adds notes for the user. No model call |
 
 Every run writes one file, `runs/<batch>/<run id>.jsonl`: the input, the plan, every model call and tool
-call with its input and output, every check, the final output, the time and the tokens.
-`python -m agent show <log>` prints it as text.
+call with its input and output, every check, the final output, the time and the tokens
+(`python -m agent show <log>`).
 
 ## Results
 
@@ -102,7 +101,6 @@ is matched to its sale by order number alone, rows multiply, and 26.4M comes out
   benchmark kit's declared relationships, and 22 of 24 row keys.
 - `context/notes.json` holds the reviewed sentences. 29 carry a query that `setup` runs; a sentence that is
   false on the data is left out, and two were.
-- `agent/checks.py` tells the user what the query did to rows.
 
 The effect is the last two columns of the results table, for 9% more input tokens on the 40.
 
@@ -123,8 +121,8 @@ measured on all four sets.
 - Sent to the model: the prompt files, the question, table and column names and types, counts worked out
   from the data, the reviewed sentences, its own earlier output, and complaints written by code.
 - Never sent: rows, results, stored values, the raw text of run-time errors. Code formats the answer.
-- The logs keep everything. With real data they would stay on the machine that holds it; they are committed
-  here because the data is a public synthetic benchmark.
+- The logs keep everything and would stay on the machine that holds real data. They are committed here
+  because the data is a public synthetic benchmark.
 - Checks: `analysis.egress` finds nothing in the 608 requests it scanned and does find the leaks in a batch
   that sends values on purpose. `setup` refuses a sentence that contains a stored value.
 - Limits: the question goes to the model. The scan reads the text built at run time, not the fixed prompt
@@ -140,9 +138,8 @@ measured on all four sets.
 
 ## Tests
 
-`python -m pytest` runs 45 tests: the scorer against reference answers changed by one cent, a row, a column
-and the order; the token budget under eight threads; the guard and the privacy boundary against the real
-data with planted leaks.
+`python -m pytest` runs 45 tests: the scorer against reference answers changed by one cent; the token
+budget under eight threads; the guard and the privacy boundary against the real data with planted leaks.
 
 ## What is not built
 
@@ -154,9 +151,9 @@ data with planted leaks.
 ## Working with a coding assistant
 
 I used Claude Code throughout. It wrote most of the code, ran the batches and wrote the log queries.
-Separate assistant sessions that could not see the agent wrote the question sets and their reference SQL,
-and others reviewed the finished work. The investigation in "What I found next" was also the assistant's,
-on my instruction to read the shipped logs again with fresh eyes.
+Separate assistant sessions that could not see the agent wrote the questions and their reference SQL, and
+others reviewed the finished work. "What I found next" was also the assistant's work, on my instruction to
+read the shipped logs again with fresh eyes.
 
 My part was the direction. The calls that changed the result:
 
@@ -171,5 +168,5 @@ could not fail; its first privacy claim rested on its own log flag; it led with 
 guard turned a right query wrong; two of its reviewed sentences were false on the data; and its context
 layer made the agent refuse questions it had answered before.
 
-The longer record is in [HISTORY.md](HISTORY.md): the first round, a second fault found with the bug, the
-tooling faults, what was measured and not shipped, which commit each batch ran on, and the repository map.
+The longer record is in [HISTORY.md](HISTORY.md): the first round, a second fault of the guard's kind,
+what was measured and not shipped, which commit each batch ran on, and the repository map.
